@@ -1,0 +1,13 @@
+node_modules/
+dist/
+unpackage/
+data/
+*.log
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+project.private.config.json
+.DS_Store

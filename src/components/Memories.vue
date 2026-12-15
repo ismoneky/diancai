@@ -1,0 +1,80 @@
+<script setup>
+import { ref,computed,watch } from 'vue'
+import { s,k,e,me,manages,member,face,doIt,confirm,toast,icon } from '../store'
+import { api,choosePhoto,photoURL } from '../api'
+const text=ref('')
+const photo=ref(false)
+let image=''
+const photos=ref({})
+const busy=ref(false)
+const ratings=computed(()=>Object.values(e.value.rating))
+const average=computed(()=>ratings.value.length?(ratings.value.reduce((s,v)=>s+v,0)/ratings.value.length).toFixed(1):'')
+async function publish(){
+  if (e.value.published || await confirm('与所有受邀人分享？','这次小聚的受邀人都可以查看照片、留言和评分。请先征得大家同意。'))
+    doIt('publicMemory',{published:!e.value.published})
+}
+async function choose(){
+  if (busy.value) return
+  busy.value=true
+  try {
+    image=await choosePhoto() || ''
+    photo.value=!!image
+  } catch(err){toast(err.message || '无法读取照片')}
+  finally {busy.value=false}
+}
+function clearPhoto(){image='';photo.value=false}
+async function save(){
+  if (busy.value || s.busy) return
+  busy.value=true
+  try {
+    if (await doIt('remember',{text:text.value,image},'回忆已保存')) {
+      text.value=''
+      clearPhoto()
+    }
+  } finally {busy.value=false}
+}
+async function forget(m){
+  if (await confirm('移除这条回忆？')) doIt('forget',{item:m.id})
+}
+watch(()=>e.value?.memories.map(m=>m.photo).filter(Boolean).join(','),async ids=>{
+  if (!ids) {photos.value={};return}
+  try {
+    const res=await api({op:'photos',room:k.value.id,meal:e.value.id})
+    photos.value=res.photos
+  }catch(err){toast('照片加载失败')}
+},{immediate:true})
+function preview(key){uni.previewImage({urls:[photoURL(photos.value[key])]})}
+</script>
+
+<template>
+  <view class="spread wrap section-head">
+    <view class="h2">食光旧事</view>
+    <view v-if="average" class="dim">{{average}} 分 · {{ratings.length}} 人评价</view>
+  </view>
+  <view class="hint spread wrap mb">
+    <text>{{e.published?'所有受邀人可见':'仅赴约人可见'}}</text>
+    <button v-if="manages && e.canRemember" class="link" @tap="publish">{{e.published?'改为仅赴约人可见':'向受邀人公开'}}</button>
+  </view>
+  <view v-if="e.canRemember" class="wish-card mb">
+    <view class="line gap-xs mb">
+      <text class="dim">为这顿饭打分</text>
+      <button class="star" v-for="i in 5" :key="i" :aria-label="i+' 星'" :class="{lit:e.rating[me.id]>=i}" @tap="doIt('rate',{stars:i})">★</button>
+    </view>
+    <textarea class="field" v-model="text" maxlength="300" placeholder="有哪一刻，想留给以后的我们？"/>
+    <view class="spread mt">
+      <button v-if="photo" class="link" @tap="clearPhoto">已选 1 张 · 移除</button>
+      <button v-else class="line gap-xs link" @tap="choose"><image :src="icon('photo')" class="ico"/>放张照片</button>
+      <button class="primary compact" :disabled="busy || s.busy" @tap="save">{{busy?'请稍候…':'留下回忆'}}</button>
+    </view>
+  </view>
+  <view class="wish-card mb" v-for="m in e.memories" :key="m.id">
+    <view class="line gap">
+      <image class="avatar" :src="face(member(m.author).avatar)"/>
+      <view class="grow">{{member(m.author).name}}</view>
+      <button class="text-action" v-if="m.author===me.id || manages" @tap="forget(m)">移除</button>
+    </view>
+    <view class="mt" v-if="m.text">{{m.text}}</view>
+    <image v-if="m.photo && photos[m.photo]" class="memory-photo mt" :src="photoURL(photos[m.photo])" mode="widthFix" @tap="preview(m.photo)"/>
+  </view>
+  <view v-if="!e.memories.length" class="empty">{{e.canRemember || e.published?'留下第一条回忆吧':'本次回忆仅赴约人可见'}}</view>
+</template>
