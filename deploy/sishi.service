@@ -1,0 +1,24 @@
+[Unit]
+Description=SiShi SanCan
+After=network.target
+
+[Service]
+Type=simple
+User=sishi
+Group=sishi
+WorkingDirectory=/opt/sishi
+EnvironmentFile=/etc/sishi/service.env
+Environment=UV_THREADPOOL_SIZE=2
+ExecStart=/usr/bin/node --max-old-space-size=384 server/index.js --production
+StateDirectory=sishi
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=4
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=SiShi SanCan snapshot and optional encrypted offsite backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sishi
+Group=sishi
+WorkingDirectory=/opt/sishi
+EnvironmentFile=/etc/sishi/service.env
+EnvironmentFile=-/etc/sishi/offsite.env
+ExecStart=/bin/sh deploy/backup.sh
+StateDirectory=sishi
+StateDirectoryMode=0700
+CacheDirectory=sishi
+Environment=RESTIC_CACHE_DIR=/var/cache/sishi
+Environment=GOMAXPROCS=1
+Nice=10
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

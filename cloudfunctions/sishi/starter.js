@@ -13,8 +13,10 @@ const examples = [
   ['什锦蛋炒饭','fried-rice',15,'米饭 2碗|鸡蛋 2个|豌豆 50g|葱 1根','鸡蛋打散，豌豆焯熟，米饭拨散。|热油炒熟蛋液，加入米饭和豌豆翻炒至热透。|加盐调味，撒葱花。'],
   ['麻婆豆腐','tofu',20,'豆腐 400g|肉末 80g|豆瓣酱 20g|大蒜 3瓣','豆腐切块焯水。|煸熟肉末，加豆瓣酱和蒜末炒香。|加水和豆腐炖煮入味，勾薄芡，撒花椒粉。']
 ]
+const categories = { pork:'荤菜', greens:'素菜', lotus:'汤羹', fish:'荤菜', tomato:'素菜', chicken:'荤菜', beef:'荤菜',
+  jelly:'甜品', lemon:'饮品', cucumber:'素菜', 'fried-rice':'主食', tofu:'素菜' }
 const starter = () => examples.map(([name, image, minutes, items, steps]) => ({
-  id: image, image, name, minutes, ingredients: items.split('|').join('\n'), steps: steps.split('|').join('\n'),
+  id: image, image, name, category: categories[image], minutes, ingredients: items.split('|').join('\n'), steps: steps.split('|').join('\n'),
   note: '', source: '', sourceUrl: '', rev: 1
 }))
-module.exports = { starter }
+module.exports = { starter, categories }

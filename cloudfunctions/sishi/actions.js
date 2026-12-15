@@ -59,7 +59,7 @@ async function changeMeal(db,k,e,uid,p) {
       if (p.recipeId) {
         check(validId(p.from,'k'))
         const source = p.from === k.id ? k : await db.get(p.from)
-        check(source && member(source,uid) && (source.id === k.id || isFamily(source,uid)))
+        check(source && !source.disabled && member(source,uid) && (source.id === k.id || isFamily(source,uid)))
         r = get(source.recipes,p.recipeId)
         from = source.name
         origin = source.id
@@ -190,24 +190,29 @@ async function changeMeal(db,k,e,uid,p) {
 }
 
 // The same commands run inside a document transaction in WeChat and a local SQLite transaction in preview.
-async function execute(db, uid, p) {
+async function execute(db, uid, p, workspace = false) {
+  const config = db.config
   check(validId(uid, 'u') && typeof p?.op === 'string')
   let user = await db.get(uid)
+  check(!user?.disabled,'此账号已停用')
   if (!user) {
-    user = { id:uid, name:'', avatar:0, taste:'', avoid:'', rooms:[] }
+    user = { id:uid, name:'', avatar:config?.avatars[0] ?? 0, taste:'', avoid:'', rooms:[] }
     if (db.seed && !p.invitation) await db.seed(db,user)
     db.save(user)
   }
   const rooms = []
   for (const rid of user.rooms) {
     const room = await db.get(rid)
-    if (room && member(room,uid)) rooms.push(room)
+    if (room && !room.disabled && member(room,uid) && (!workspace || room.owner===uid)) rooms.push(room)
   }
   let k = rooms.find(r => r.id === p.room) || (p.room ? null : rooms[0])
+  if (workspace && p.room) check(k,'仅厨房创建人可以管理这个厨房')
   let e = null
   let message = ''
   if (p.op === 'profile') {
-    Object.assign(user,profile(p.data))
+    const input = profile(p.data)
+    check(!config || input.avatar===user.avatar || config.avatars.includes(input.avatar),'请选择可用头像')
+    Object.assign(user,input)
     db.save(user)
     for (const r of rooms) {
       Object.assign(r.members[uid],profile(user))
@@ -215,7 +220,9 @@ async function execute(db, uid, p) {
     }
   } else if (p.op === 'createKitchen') {
     check(user.name,'请先设置昵称')
-    k = kitchen(user,p.name,!!p.starter)
+    check(config?.allowCreate!==false,'暂时不能新建厨房')
+    k = kitchen(user,p.name,!!p.starter && !config)
+    if (config && p.starter) k.recipes = config.recipes.map(r=>({...r, id:id('r'), rev:1}))
     rooms.push(k)
     db.save(user)
     db.save(k)
@@ -223,7 +230,7 @@ async function execute(db, uid, p) {
     const [rid,code] = String(p.invitation).trim().split('.')
     check(validId(rid,'k') && !!code, '邀请码格式不对')
     const target = await db.get(rid)
-    check(target && target.invite === code, '邀请不存在或已失效')
+    check(target && !target.disabled && target.invite === code, '邀请不存在或已失效')
     if (p.op === 'previewJoin') return { room:target.id, name:target.name, joined:member(target,uid), me:user }
     check(user.name,'请先设置昵称')
     k = target
@@ -243,7 +250,13 @@ async function execute(db, uid, p) {
       e = await db.get(p.meal)
       check(e && e.kitchen === k.id && k.events.some(item => item.id === e.id) && visible(k,e,uid),'这次小聚不存在或你尚未受邀')
     }
-    if (p.op === 'access') return { ok:true }
+    if (p.op === 'access') {
+      check(!p.online || config?.online!==false,'管理员已关闭联网菜谱')
+      return { ok:true }
+    }
+    if (config && ['createMeal','editMeal'].includes(p.op)) {
+      check(config.themes.includes(p.data?.theme || 'garden') || (p.op==='editMeal' && p.data?.theme===e?.theme),'请选择可用主题')
+    }
     if (p.op === 'recipes') return { recipes:k.recipes }
     if (p.op === 'createMeal') {
       check(manager)
@@ -274,16 +287,30 @@ async function execute(db, uid, p) {
         delete k.members[p.uid]
         k.invite = token()
       } else k.members[p.uid].role = p.role
+    } else if (p.op === 'batchRecipes') {
+      check(manager)
+      check(Array.isArray(p.items) && p.items.length && p.items.length<=60,'每次可导入 1 到 60 道菜')
+      const rows=[]
+      for (const data of p.items) {
+        const r=recipe(data)
+        check(!config || !r.category || config.categories.includes(r.category),'分类不可用')
+        uniqueName(k.recipes,r.name)
+        uniqueName(rows,r.name)
+        rows.push({...r,id:id('r'),by:uid})
+      }
+      k.recipes.unshift(...rows)
     } else if (p.op === 'saveRecipe') {
       check(manager)
       const prev = p.recipeId && get(k.recipes,p.recipeId)
       if (prev) check(prev.rev === p.rev, '菜谱已更新，请重新打开')
-      const r = recipe(p.data,prev)
+      const r = recipe(p.data,prev,config?.recipes)
+      check(!config || !r.category || r.category===prev?.category || config.categories.includes(r.category),'分类不可用')
       uniqueName(k.recipes,r.name,p.recipeId)
       if (prev) Object.assign(prev,r)
       else k.recipes.unshift({ ...r, id:id('r'), by:uid })
     } else if (p.op === 'deleteRecipe') {
       check(manager)
+      if (p.rev!==undefined) check(get(k.recipes,p.recipeId).rev===p.rev,'菜谱已更新，请重新打开')
       k.recipes = k.recipes.filter(r => r.id !== p.recipeId)
     } else if (p.op === 'wish') {
       const name = text(p.name,32,'想吃的菜')
@@ -323,7 +350,9 @@ async function execute(db, uid, p) {
     }
   }
   return {
-    me:user, rooms:rooms.map(r => ({ id:r.id, name:r.name, role:r.members[uid].role })),
+    ...(config ? {settings:{avatars:config.avatars,themes:config.themes,online:config.online,
+      categories:config.categories, allowCreate:config.allowCreate,notice:config.notice}} : {}),
+    me: workspace ? {id:uid,name:user.name,avatar:user.avatar} : user, rooms:rooms.map(r => ({ id:r.id, name:r.name, role:r.members[uid].role })),
     kitchen:k ? kitchenView(k,uid) : null,
     meal:e ? { ...mealView(k,e,uid), list:shopping(k,e) } : null, message
   }

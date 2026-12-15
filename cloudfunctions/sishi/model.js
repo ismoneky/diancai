@@ -1,7 +1,5 @@
-const { randomBytes } = require('node:crypto')
+const { id, token } = require('./identifiers')
 const { starter } = require('./starter')
-const id = prefix => prefix + randomBytes(9).toString('hex')
-const token = () => randomBytes(10).toString('hex')
 const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 const photos = new Set(starter().map(r => r.image))
 const cleanName = name => name.replace(/\s/g, '').toLowerCase()
@@ -18,11 +16,17 @@ function profile(u) {
   return { name: text(u.name, 15, '昵称'), avatar: Math.min(8, Math.max(0, Number(u.avatar) | 0)),
     taste: text(u.taste, 80), avoid: text(u.avoid, 80) }
 }
-function recipe(r, prev) {
+// 仅服务端处理过的文件、已有封面和公共库图片可以作为自定义封面。
+const uploaded = Symbol('uploaded')
+function recipe(r, prev, library=[]) {
+  check(r && typeof r==='object','请填写菜谱')
+  const custom = typeof r.image==='string' && /^cover-[0-9a-f]{44}$/.test(r.image)
+  if (custom) check(r[uploaded] || r.image===prev?.image || library.some(item=>item.image===r.image),'无效封面，请重新上传')
   const minutes = Number(r.minutes || 0)
   check(Number.isInteger(minutes) && minutes >= 0 && minutes <= 999, '烹饪时间应在 0 到 999 分钟之间')
   return {
-    name: text(r.name, 32, '菜名'), image: photos.has(r.image) ? r.image : '', minutes,
+    name: text(r.name, 32, '菜名'), image: photos.has(r.image) || custom ? r.image : '', minutes,
+    category: text(r.category ?? prev?.category,12),
     ingredients: text(r.ingredients, 1800), steps: text(r.steps, 4000), note: text(r.note, 500),
     source: prev ? prev.source : r.source === 'HowToCook' ? 'HowToCook' : '',
     sourceUrl: prev ? prev.sourceUrl : typeof r.sourceUrl === 'string' && r.sourceUrl.startsWith('https://github.com/Anduin2017/HowToCook/blob/master/dishes/') ? r.sourceUrl.slice(0,600) : '',
@@ -101,5 +105,5 @@ function kitchenView(k,uid) {
 function uniqueName(list,name,except) {
   check(!list.some(r => r.id !== except && cleanName(r.name) === cleanName(name)), '已有同名菜，可编辑原菜或换个名字')
 }
-module.exports = { check, id, token, cleanName, has, text, profile, recipe, kitchen, addMember, isFamily,
+module.exports = { uploaded, check, id, token, cleanName, has, text, profile, recipe, kitchen, addMember, isFamily,
   visible, going, details, newMeal, newDish, indexMeal, mealView, kitchenView, uniqueName }

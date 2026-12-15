@@ -2,17 +2,46 @@
 
 四时有味，三餐有约。
 
-给在家做饭、常约朋友聚餐的人用的微信小程序。用 uni-app 和 Vue 3 开发，厨房成员可以在小程序里约一顿饭、发请柬、一起点菜。线上用微信云开发，电脑上能用独立的本地数据预览。无需支付接口，也无需单独运行一个管理网站。
+给在家做饭、常约朋友聚餐的人用的微信小程序。用 uni-app 和 Vue 3 开发，厨房成员可以在小程序里约一顿饭、发请柬、一起点菜。未配置后端时，微信小程序默认展示一份可操作的示例厨房。接入自建服务后，Node.js / Express 同时支持微信小程序和 Vue 3 + Element Plus 工作台。SQLite 和图片保存在同一台服务器，无需支付接口。
 
-[手机首页](docs/preview/mobile.png) · [日历](docs/preview/calendar.png) · [厨房](docs/preview/kitchen.png) · [写张请柬](docs/preview/plan.png) · [桌面预览](docs/preview/desktop.png) · [请柬](docs/preview/invite.png) · [这桌菜](docs/preview/dinner.png) · [联网菜谱](docs/preview/online.png) · [餐桌回忆](docs/preview/uploaded.png)
+[本机工作台](http://127.0.0.1:3211/admin/) · [本机小程序预览](http://127.0.0.1:3211/) · [自建服务上线、扫码登录与备份](docs/self-hosting.md)
+
+[厨房工作台](docs/preview/admin.png) · [手机首页](docs/preview/mobile.png) · [日历](docs/preview/calendar.png) · [厨房](docs/preview/kitchen.png) · [写张请柬](docs/preview/plan.png) · [桌面预览](docs/preview/desktop.png) · [请柬](docs/preview/invite.png) · [这桌菜](docs/preview/dinner.png) · [联网菜谱](docs/preview/online.png) · [餐桌回忆](docs/preview/uploaded.png)
+
+## 先给朋友体验
+
+在项目根目录的 `.env.local` 配置 `WX_APPID`，留空 `VITE_API_ORIGIN` 和 `VITE_CLOUD_ENV`。用 HBuilderX 发行微信小程序，或运行 `npm run build:mp-weixin`。把下表对应的微信发行目录导入微信开发者工具，重新上传并选为体验版。
+
+首次打开会生成「梧桐小院」、12 道菜、5 场小聚和 3 个愿望。可以赴约、点菜、查看采购单、写菜谱和许愿。数据只存在各自设备上，好友之间不会同步。单机版不需要启动电脑服务，暂不提供联网搜菜、邀请入厨和电脑扫码登录。
+
+- **分享请柬**　在进行中的小聚打开「请柬 → 分享请柬」，核对预览后点「发给朋友」或「复制文字」。单机版分享的是静态卡片，任何收到转发的人都能看到卡片上的发起人昵称、主题、标题、日期、时间和地点简称。请避免在这些字段里填写门牌号等隐私。详细地址、碰面说明、地图坐标、成员名单和菜单不会带出。发出后不能同步修改或撤回，收件人可选一句回复，复制后在微信中发给朋友。
+- **下次有约，提醒我**　第一次加入厨房或回应小聚后可勾选，也可以点顶部厨房名更改。当前只在本机按账号、厨房记住选择，勾选或关闭后不再重复提示。不会请求微信授权或发送通知。单机版可从首页「待回应」的小聚体验。
+
+配置自建 HTTPS 服务或云环境后，重新编译会自动切换到目标服务，单机数据不会上传。真实服务连接失败时仍会提示错误，不会切换到示例数据。
+
+## 用 HBuilderX 打开
+
+项目采用 uni-app Vue 3 的[标准工程目录](https://uniapp.dcloud.net.cn/tutorial/project.html)。在 HBuilderX 中选择「文件 → 打开目录」，选中能直接看到 `App.vue`、`main.js`、`pages.json` 和 `manifest.json` 的目录。不要选外层工作区或编译输出目录。
+
+1. 使用带有 uni-app Vue 3 编译器的 HBuilderX。仅编译小程序无需在项目里执行 `npm ci`。
+2. 微信单机体验可直接进入下一步。需要用浏览器和工作台联调时，在工程根目录用 Node.js 22.16 或更高版本执行一次 `npm ci`，再执行 `npm run build` 和 `npm start` 并保持服务运行。
+3. 选择「运行 → 运行到小程序模拟器 → 微信开发者工具」。第一次联动时，在 HBuilderX 里指定微信开发者工具安装路径，并在微信开发者工具的「设置 → 安全」里开启服务端口。也可手动导入已编译的 `unpackage/dist/dev/mp-weixin`。详见 [DCloud 运行说明](https://uniapp.dcloud.net.cn/quickstart-hx.html)。
+4. 想在浏览器调试页面时，启动本机服务后选择「运行 → 运行到浏览器」。开发服务器会将接口转发到本机服务，默认使用 5188 端口。
+
+`manifest.json` 的「微信小程序配置」中默认使用占位值 `touristappid`。微信开发者工具要求真实 AppID 时，可在该配置中填写，也可在本机 `.env.local` 设置 `WX_APPID`。构建时后者优先。修改环境配置后重新启动编译。
+
+| 运行方式 | 微信开发目录 | 微信发行目录 |
+| --- | --- | --- |
+| HBuilderX | `unpackage/dist/dev/mp-weixin` | `unpackage/dist/build/mp-weixin` |
+| npm | `dist/dev/mp-weixin` | `dist/build/mp-weixin` |
+
+两个入口共用同一份源代码。改页面请编辑 `pages/` 下的文件，修改共享业务逻辑请编辑 `cloudfunctions/sishi/`，重新编译会覆盖输出目录里的文件。
 
 ## 在电脑上体验
 
-使用 Node.js 22.13 或更新版本，本项目用 22.20.0 验证。启动时 Node 可能输出内置 SQLite 的实验特性提示。
+在工程根目录执行以下命令。使用 Node.js 22.16 或更新版本，本项目用 22.20.0 验证。启动时 Node 可能输出内置 SQLite 的实验特性提示。
 
 ```sh
-git clone https://github.com/ismoneky/diancai.git
-cd diancai
 nvm use
 npm ci
 npm run build
@@ -27,7 +56,7 @@ npm start
 4. 打开「采购单」确认分工。定好菜单后可以重新开放点菜。点「结束小聚」后菜单归档，可以给这顿饭打分、留照片和感想。
 5. 试两个身份时，在「厨房 → 邀请好友」复制厨房邀请链接，用这个链接直接打开独立的无痕窗口，填写另一个昵称。切回原窗口，桌面端点「刷新」，手机端下拉刷新或点「日历」里的刷新图标。发专属邀约时，在「自己选人」里勾选这位好友。
 
-本机数据在 `data/sishi.db` 和 `data/photos/`。同一浏览器保留本机身份，清掉站点存储后会以新身份进入。第一次直接访问首页会创建演示数据，首次使用邀请链接进入不创建示例。要用独立空白数据体验，运行以下命令，然后打开 [空白预览](http://127.0.0.1:3212/)。
+本机数据在 `data/sishi.db`、`data/photos/` 和 `data/covers/`。同一浏览器保留本机身份，清掉站点存储后会以新身份进入。第一次直接访问首页会创建演示数据，首次使用邀请链接进入不创建示例。要用独立空白数据体验，运行以下命令，然后打开 [空白预览](http://127.0.0.1:3212/)。
 
 ```sh
 DEMO=0 PORT=3212 DATA_DIR=./data/empty npm start
@@ -35,7 +64,25 @@ DEMO=0 PORT=3212 DATA_DIR=./data/empty npm start
 
 开发时可同时运行 `npm start` 和 `npm run dev:h5`，后者把接口代理到 3211 端口。修改本地后端需要重启服务。
 
+## 厨房工作台与平台管理
+
+浏览器打开 [厨房工作台](http://127.0.0.1:3211/admin/)，也可以在本机 H5 预览中点头像，选择「打开厨房工作台」。本机演示默认包含平台管理权限。后台热更新使用 npm run dev:admin，重新编译后台使用 npm run build:admin。
+
+| 身份 | 功能 |
+| --- | --- |
+| 厨房创建人 | 维护自己的私房食谱、图片和成员，批量粘贴表格，导入公共或联网菜谱，查看受邀小聚、编辑当天做法、整理历史菜单、导出 CSV 采购清单 |
+| 平台管理员 | 查看用户和厨房摘要，停用或恢复账号与厨房，维护公共菜谱、分类、可选头像、请柬主题、联网来源开关与公告，查看统计和备份 |
+| 家人和好友 | 继续通过小程序参与小聚，原有权限不变。工作台只显示本人创建的厨房 |
+
 ## 让朋友在微信里使用
+
+按照[自建服务器部署指南](docs/self-hosting.md)配置 HTTPS 域名、微信身份、管理员、备份与恢复。根目录 .env.local 仅填写 WX_APPID、VITE_API_ORIGIN，清空 VITE_CLOUD_ENV。AppSecret 仅保存在服务器。运行 npm run build:prod 即可同时生成微信工程和 dist/sishi-server.tar.gz。仅需服务端包时运行 npm run package:server。
+
+正式版从微信小程序点头像，选择「扫码登录电脑工作台」并确认。后台只有服务端配置的账号能看到平台管理入口。不要将 npm start 启动的本机预览发布到公网。
+
+## 可选的旧版微信云函数模式
+
+以下兼容入口不连接自建工作台。切换前清空 VITE_API_ORIGIN，云数据库与 SQLite 不会自动同步。
 
 需要小程序 AppID 以及与这个小程序关联的微信云开发环境 ID。小程序和云函数共用环境。无需把本机数据库或本地 Node 服务部署到公网。请先在云开发控制台确认所选环境的计费方式和预算提醒。
 
@@ -47,13 +94,13 @@ WX_APPID=你的小程序AppID
 VITE_CLOUD_ENV=你的云环境ID
 ```
 
-3. 在项目根目录运行 `npm run build:cloud`。打开微信开发者工具，导入生成的 `dist/build/mp-weixin` 目录。确认 AppID、云环境 ID 正确。构建会将后端放在 `cloudfunctions/sishi`，不含本机依赖。不要直接改构建目录，重新编译会覆盖它。
+3. 通过 HBuilderX 重新运行到微信开发者工具，或在项目根目录运行 `npm run build:cloud` 并导入生成的 `dist/build/mp-weixin`。确认 AppID、云环境 ID 正确。两种构建方式都会将云函数放入微信工程的 `cloudfunctions/sishi`，不含本机依赖。
 4. 在开发者工具里为 `cloudfunctions` 选择同一个云环境，右键函数目录 `sishi`，选择上传部署并在云端安装依赖。使用可用的 Node.js 18 或更高版本运行时。建议将函数超时设为 15 秒以上，给外部菜谱源和备用源留出等待时间。
 5. 重新编译，用一个微信号创建厨房，邀请第二个体验账号加入，测试点菜、上传照片、未受邀时的访问和撤回分享。测试阶段给朋友配置小程序体验权限。正式发布前按微信后台要求完成类目、隐私声明、相册和内容等相关配置。更新云函数代码后，需要重新上传部署函数。
 
 参考[微信小程序接入云开发](https://docs.cloudbase.net/quick-start/frameworks/wechat-miniprogram)、[部署云函数](https://docs.cloudbase.net/recipes/add-cloud-function-wechat-miniprogram)和[数据库事务](https://docs.cloudbase.net/database/transaction)。
 
-未配置云环境时，`npm run build:mp-weixin` 生成本地联调版，默认使用 `127.0.0.1:3211`。该地址仅供同机开发者工具模拟器使用。默认占位 AppID 可能无法导入，届时配置真实 AppID。若要在真机上测试，请使用云开发构建。H5 在这套工程中始终使用本机服务。
+如需在微信开发者工具模拟器中联调本机服务，留空云环境和 HTTPS 地址，在 `.env.local` 设置 `WX_PREVIEW=0` 后重新编译。模拟器将访问 `127.0.0.1:3211`，此模式仅限同机调试。H5 继续通过本机服务运行。
 
 ## 一顿饭的约定
 
@@ -72,14 +119,17 @@ VITE_CLOUD_ENV=你的云环境ID
 ## 成本、隐私与运维
 
 - 联网找菜使用 [HowToCook](https://github.com/Anduin2017/HowToCook) 的 374 条菜名索引，按名称检索。选择时通过后端取对应的开源 Markdown，优先访问 GitHub 原始内容，再尝试 jsDelivr，运行实例内缓存一天。无付费 AI 服务。受网络、配方变动和格式影响，有时会取不到，届时可先手写，稍后补充。索引不会跟随上游自动更新。
-- 云端按微信上下文确定身份。每位用户、每间厨房、每次小聚和每张照片的元数据各占一个文档。按小范围亲友使用设计，厨房文档包含常用菜谱和小聚摘要。随着历史变长，需关注文档大小、事务读写量和请求体大小，必要时拆分分页归档。
+- 正式服务根据微信登录凭据换取身份。每位用户、每间厨房、每次小聚和每张照片的元数据各占一个文档。按小范围亲友使用设计，厨房文档包含常用菜谱和小聚摘要。随着历史变长，需关注文档大小、事务读写量和请求体大小，必要时拆分分页归档。
 - 小聚详情页每 45 秒刷新一次，切到后台或打开编辑弹窗会暂停。手机首页点「日历」可按日期查看，点「查看全部」恢复列表。宽屏时月历常驻在列表右侧。设备会留存最近打开的、尚未结束的小聚和厨房的只读数据，不缓存厨房邀请码和相册。共享设备上可以清理小程序或浏览器的本地存储。
-- 照片选好后只在发布时上传，微信端先压缩。移除回忆时尝试清理关联文件，已发出的临时地址可能在到期前有效。本机照片使用随机地址，预览服务不适合暴露到公网。建议定期查看云资源账单、存储用量和函数错误日志。
-- 请柬由用户手动分享。没有接入微信订阅消息、短信、支付、自动抓取任意网址或收费的菜谱接口。
+- 照片选好后只在发布时上传，微信端先压缩。移除回忆时尝试清理关联文件，已发出的临时地址可能在到期前有效。自建服务校验签名并限制地址有效期。定期检查备份、服务器容量和错误日志。
+- 请柬由用户手动分享。联网版微信请柬和 H5「复制链接」按小聚原有权限校验受邀身份。H5「文字请柬」可单独复制预览的文字。没有接入微信订阅消息、短信、支付、自动抓取任意网址或收费的菜谱接口。
 
 ## 维护和测试
 
-- `src/components` 存放日历、厨房、小聚、食谱与请柬页面。`src/store.js` 管理导航、弹窗和缓存。`src/api.js` 根据构建配置使用本机 API 或云函数。
-- `cloudfunctions/sishi` 存放权限、餐桌操作、联网检索和采购逻辑。云函数入口在 `index.js`，本机 SQLite 适配器为 `server/local.js`。两个入口共用业务逻辑。
-- 运行 `npm test` 验证权限、菜谱副本、跨厨房授权、采购、照片、愿望及模拟云端身份。模拟云端测试不访问真实云资源。需要在本地加载微信 SDK 时运行 `npm ci --prefix cloudfunctions/sishi`。
+- [pages.json](pages.json) 注册 16 个页面。小聚、厨房、许愿池、回忆使用原生 tabBar。厨房管理和成员页在 `pages/kitchen/`，请柬、分享卡片、详情与采购单在 `pages/dinner/`，找菜、查看、编辑和做菜模式在 `pages/recipe/`。
+- `components/` 存放通用页头、日历和轻量弹窗。`composables/` 负责页面生命周期、菜谱读取和点菜。`stores/index.js` 管理共享状态和缓存。`api/index.js` 根据编译配置使用设备内示例数据或连接真实服务。
+- `utils/navigation.js` 统一页面地址和返回方式。厨房邀请使用 `pages/home/index?join=…`，小聚请柬使用 `pages/dinner/invitation?room=…&meal=…`，也支持旧的首页请柬链接。
+- `common/style.css` 和 `uni.scss` 定义主题和样式，`static/` 保存插画、头像及图标。
+- `cloudfunctions/sishi` 存放权限、餐桌操作、联网检索和采购逻辑。云函数入口在 `index.js`，自建服务入口为 `server/index.js`，`server/local.js` 只用于本机预览，独立后台位于 `admin/`，部署示例位于 `deploy/`。
+- 运行 `npm test` 验证页面路由、底栏图标、云函数打包、权限、菜谱副本、跨厨房授权、采购、照片、愿望、扫码会话、平台权限、备份恢复及模拟微信身份。模拟云端测试不访问真实云资源。需要在本地加载微信 SDK 时运行 `npm ci --prefix cloudfunctions/sishi`。
 - [插画、字体与图片来源](docs/artwork.md)。

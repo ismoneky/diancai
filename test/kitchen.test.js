@@ -125,7 +125,7 @@ test('小聚结束，默认只向参加者返回回忆和照片，公开可撤�
   await assert.rejects(at(friend,'remember',{text:'我不在场'}))
   await assert.rejects(at(friend,'photos'))
   await assert.rejects(at(guest,'publicMemory',{published:true}))
-  const image=fs.readFileSync(path.join(__dirname,'../src/static/art/face1.jpg')).toString('base64')
+  const image=fs.readFileSync(path.join(__dirname,'../static/art/face1.jpg')).toString('base64')
   await assert.rejects(at(friend,'remember',{image}))
   const posted=await at(guest,'remember',{text:'明年再见',image})
   const {photo,id}=posted.meal.memories[0]

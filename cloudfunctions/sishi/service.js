@@ -19,10 +19,11 @@ function documents(read, seed) {
   }
 }
 function createService({ transaction, storeImage, deleteImage, urls }) {
-  return async (uid, payload) => {
-    const run = input => transaction(db => execute(db,uid,input))
+  return async (uid, payload, workspace = false) => {
+    check(payload && typeof payload.op === 'string','无效请求')
+    const run = input => transaction(db => execute(db,uid,input,workspace))
     if (payload.op === 'search' || payload.op === 'lookup') {
-      await run({ op:'access', room:payload.room })
+      await run({ op:'access', room:payload.room, online:true })
       if (payload.op === 'search') return { items:search(payload.q) }
       const recipe = await lookup(payload.index)
       check(recipe,'暂时取不到这份菜谱，可以先手写菜名，稍后再补做法')

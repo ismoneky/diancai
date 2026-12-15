@@ -1,4 +1,4 @@
-const { createHash } = require('node:crypto')
+const { shoppingKey } = require('./identifiers')
 const { going } = require('./model')
 
 function parse(line) {
@@ -30,7 +30,7 @@ function shopping(k,e) {
   }
   for (const item of e.extra) append(item.text, e.host,'',item.id)
   return [...groups.values()].map(row => {
-    const key = createHash('sha256').update(JSON.stringify(row)).digest('hex').slice(0,18)
+    const key = shoppingKey(row)
     const action = e.shopping[key]
     return { ...row, key, amount: +row.amount.toFixed(3),
       owner: people.includes(action?.owner) ? action.owner : row.owner, done: !!action?.done }
