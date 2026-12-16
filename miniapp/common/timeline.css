@@ -1,0 +1,134 @@
+/* 日期栏右边的细线串起同一天的日记，月份之间留白。 */
+.album { --rail:49px; --gutter:19px; }
+.album-month {
+  display:flex; align-items:center; gap:14px; padding:20px 0 10px;
+  color:#85766b; font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;
+}
+.album-month::after { content:""; height:1px; flex:1; background:#efeae6; }
+.diary-row { position:relative; display:flex; align-items:flex-start; padding:0 0 26px; }
+.diary-row::before {
+  content:""; position:absolute; top:16px; bottom:-16px;
+  left:var(--rail); width:1px; background:#e7d8cd;
+}
+.album-leaf:last-of-type .diary-row::before { bottom:0; background:linear-gradient(#e7d8cd 75%,transparent); }
+.diary-knot {
+  position:absolute; top:12px; left:calc(var(--rail) - 4px); width:9px; height:9px;
+  background:var(--accent); border-radius:50%; box-shadow:0 0 0 3px white,0 0 0 4px #ebc6ba;
+}
+.same-date .diary-knot { background:white; border:2px solid #cb8877; box-shadow:0 0 0 3px white; }
+.date-margin {
+  width:calc(var(--rail) + var(--gutter)); flex:none; text-align:center;
+  padding-right:calc(var(--gutter) + 15px); color:var(--sub); font-size:12px;
+}
+.date-margin view { color:#332c28; font:500 28px/32px Georgia,serif; letter-spacing:-1px; }
+.diary-moment { --ease-paper:cubic-bezier(.24,.75,.25,1); }
+.moment-time { min-height:33px; gap:12px; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
+.moment-place { color:var(--sub); gap:4px; font-size:13px; font-weight:400; align-items:flex-start; }
+.moment-place .tiny { opacity:.72; margin-top:3px; }
+.print-toggle {
+  --press-fill:var(--faint); gap:3px; flex:none; margin:-3px -5px -3px auto;
+  padding:9px 6px; color:var(--sub); border-radius:10px; font-size:12px; font-weight:400;
+}
+.print-toggle image { opacity:.75; transition:transform .35s var(--ease-paper); }
+.print-open .print-toggle { color:var(--accent-ink); }
+.print-open .print-toggle image { transform:rotate(180deg); }
+
+/* 相片像纸张一样绕中心旋转。图层留在原位，收起与展开共用反向过渡。 */
+.print-mount {
+  --print-height:clamp(146px,45vw,285px); margin:10px 0 13px;
+  padding-bottom:0; transition:padding-bottom .42s var(--ease-paper);
+}
+.print-stack {
+  position:relative; height:var(--print-height);
+  animation:lay-print .5s var(--ease-paper) backwards;
+}
+@keyframes lay-print {
+  from { opacity:0; transform:translateY(10px) rotate(-3deg) scale(.96); }
+  to { opacity:1; transform:none; }
+}
+.print-paper {
+  position:absolute; top:0; left:0; height:100%; width:100%; padding:6px 6px 9px;
+  border:1px solid #ede7e1; border-radius:10px; background:#fff;
+  box-shadow:0 4px 12px rgba(81,53,31,.1),0 1px 3px rgba(81,53,31,.08);
+}
+/* 轻触照片也要完整地转回原位，覆盖通用按钮按下时的零时长过渡。 */
+.shell .diary-moment .print-paper {
+  transition:transform .46s cubic-bezier(.24,.76,.27,1.09),opacity .27s,box-shadow .35s;
+}
+.print-paper .album-art { display:block; width:100%; height:100%; border-radius:6px; background:#f5eee5; }
+.print-backing,.print-extra {
+  --press-fill:white; background:#fbf6ec; transform:translate(2%,-1%) rotate(4.5deg) scale(.91);
+  pointer-events:none;
+}
+.print-reverse .print-backing,.print-reverse .print-extra { transform:translate(-2%,-1%) rotate(-4.5deg) scale(.91); }
+.print-extra.print-last { transform:translate(-1%,1%) rotate(-6deg) scale(.88); }
+.print-reverse .print-last { transform:translate(1%,1%) rotate(6deg) scale(.88); }
+.print-cover {
+  --press-fill:white; --press-opacity:.96;
+  transform:translate(-1%,0) rotate(-2.6deg) scale(.93);
+}
+.print-reverse .print-cover { transform:translate(1%,0) rotate(2.6deg) scale(.93); }
+.print-tape {
+  position:absolute; top:-7px; left:38%; width:24%; height:18px;
+  background:rgba(235,213,172,.74); border-radius:1px; transform:rotate(-6deg);
+  transition:opacity .2s,transform .32s var(--ease-paper);
+}
+.print-reverse .print-tape { transform:rotate(5deg); }
+.print-open .print-tape { opacity:0; transform:translateY(-5px); }
+.print-open .print-cover,.print-open .print-backing {
+  transform:none; box-shadow:0 2px 9px rgba(81,53,31,.08);
+}
+.print-open .print-backing { opacity:0; }
+.print-open .has-extras { padding-bottom:calc(var(--print-height) * .48 + 9px); }
+.print-open .has-pair { padding-bottom:calc(var(--print-height) + 9px); }
+.print-extra { animation:unpack-print .42s var(--ease-paper) backwards; }
+@keyframes unpack-print {
+  from { opacity:0; transform:translate(0,0) rotate(3deg) scale(.9); }
+}
+.print-open .print-extra {
+  pointer-events:auto; background:white; transform:translate(-26%,calc(74% + 9px)) rotate(0) scale(.48);
+}
+.print-open .print-extra.print-last { transform:translate(26%,calc(74% + 9px)) rotate(0) scale(.48); }
+.print-open .print-extra.print-pair { transform:translate(0,calc(100% + 9px)); }
+.print-zoom,.extra-count {
+  position:absolute; color:white; background:rgba(28,23,20,.52); border-radius:50%;
+  --press-fill:rgba(28,23,20,.74);
+}
+.print-zoom { right:13px; bottom:16px; width:36px; height:36px; }
+.extra-count { inset:6px 6px 9px; font-size:30px; border-radius:6px; }
+
+.memory-title { font-size:17px; }
+.diary-words { color:#382f29; white-space:pre-wrap; font-size:16px; line-height:1.7; }
+.diary-words.meal-note { margin-top:5px; font-size:15px; color:var(--soft-ink); }
+.note-only .diary-words { margin-top:6px; }
+.moment-fold {
+  display:grid; grid-template-rows:0fr; opacity:0; visibility:hidden; transform:translateY(-8px);
+  transition:grid-template-rows .4s var(--ease-paper),transform .36s var(--ease-paper),opacity .25s,visibility 0s .4s;
+}
+.fold-inner { overflow:hidden; min-height:0; }
+.print-open .moment-fold,.note-only .moment-fold {
+  grid-template-rows:1fr; opacity:1; visibility:visible; transform:none; transition-delay:0s;
+}
+.diary-info { font-size:14px; color:var(--soft-ink); }
+.diary-info .line { margin-top:6px; align-items:flex-start; }
+.diary-info .small { margin-top:3px; opacity:.68; }
+.by-whom { margin-top:10px; min-height:24px; }
+.by-whom .avatar { width:22px; height:22px; }
+.by-whom .text-action,.by-whom .link { font-size:13px; }
+@media(max-width:355px) {
+  .album { --rail:40px; --gutter:16px; }
+  .date-margin { padding-right:27px; }
+  .date-margin view { font-size:25px; }
+  .moment-time { gap:7px; }
+}
+@media(min-width:620px) {
+  .album { --rail:61px; --gutter:26px; }
+  .diary-row { padding-bottom:37px; }
+  .print-mount { margin:18px 0 20px; }
+  .print-paper { padding:9px 9px 13px; }
+  .print-tape { height:23px; left:40%; width:20%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .print-stack,.print-extra { animation:none; }
+  .shell .diary-moment .print-paper,.print-tape,.print-mount,.print-toggle image,.moment-fold { transition:none; }
+}

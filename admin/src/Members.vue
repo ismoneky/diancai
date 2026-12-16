@@ -9,7 +9,7 @@ const group=ref('')
 const members=computed(()=>Object.values(s.kitchen.members).filter(m=>!group.value || m.role===group.value))
 async function change(m,role) {
   if (role===m.role) return
-  const text=role==='remove'?'移除「'+m.name+'」后会同步重置邀请码。':role==='family'?'家人可以维护私房菜谱、发起小聚和邀请成员。':'好友可查看亲友小聚，不能继续管理厨房。'
+  const text=role==='remove'?'移除「'+m.name+'」后会解除待办分工并重置邀请码，过去的记录保留。':role==='family'?'家人可以维护私房菜谱、发起小聚和邀请成员。':'好友可查看亲友小聚，不能继续管理厨房。'
   if (await confirmAction('修改「'+m.name+'」的权限',text)) await command('member',{uid:m.id,role},'成员已更新')
 }
 async function copy(){

@@ -9,7 +9,7 @@ Group=sishi
 WorkingDirectory=/opt/sishi
 EnvironmentFile=/etc/sishi/service.env
 Environment=UV_THREADPOOL_SIZE=2
-ExecStart=/usr/bin/node --max-old-space-size=384 server/index.js --production
+ExecStart=/usr/bin/node --max-old-space-size=384 server/dist/main.js --production
 StateDirectory=sishi
 StateDirectoryMode=0700
 UMask=0077

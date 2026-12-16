@@ -1,47 +1,26 @@
 {
   "name": "sishi-sancan",
-  "version": "1.0.0",
   "private": true,
+  "version": "1.0.0",
   "engines": {
     "node": ">=22.16.0"
   },
   "scripts": {
-    "start": "node server/local.js",
-    "dev:h5": "node scripts/uni.js",
-    "dev:mp-weixin": "node scripts/uni.js -p mp-weixin",
-    "build:h5": "node scripts/uni.js build",
-    "build:mp-weixin": "node scripts/uni.js build -p mp-weixin",
-    "build:cloud": "node scripts/cloud-env.js && npm run build:mp-weixin",
-    "build": "npm run build:mp-weixin && npm run build:h5 && npm run build:admin",
-    "test": "node --test test/*.test.js",
-    "start:prod": "node --env-file-if-exists=server/.env server/index.js --production",
-    "backup": "node --env-file-if-exists=server/.env server/backup.js",
-    "dev:admin": "vite --config admin/vite.config.mjs",
-    "build:admin": "vite build --config admin/vite.config.mjs",
-    "build:prod": "node scripts/production.js && npm run build:mp-weixin && npm run package:server",
-    "package:server": "npm run build:admin && node scripts/package-server.js"
-  },
-  "dependencies": {
-    "@dcloudio/uni-app": "3.0.0-5030920261208003",
-    "@dcloudio/uni-components": "3.0.0-5030920261208003",
-    "@dcloudio/uni-h5": "3.0.0-5030920261208003",
-    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208003",
-    "express": "^5.1.0",
-    "sharp": "^0.34.3",
-    "vue": "3.4.21",
-    "vue-i18n": "9.14.5"
-  },
-  "devDependencies": {
-    "@dcloudio/types": "3.4.31",
-    "@dcloudio/uni-cli-shared": "3.0.0-5030920261208003",
-    "@dcloudio/uni-stacktracey": "3.0.0-5030920261208003",
-    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
-    "@element-plus/icons-vue": "2.3.2",
-    "@vitejs/plugin-vue": "5.2.4",
-    "@vue/runtime-core": "3.4.21",
-    "element-plus": "2.11.8",
-    "esbuild": "0.20.2",
-    "qrcode": "1.5.4",
-    "vite": "5.2.8"
+    "setup": "npm --prefix miniapp ci && npm --prefix admin ci && npm --prefix server ci",
+    "start": "npm --prefix server run start",
+    "start:prod": "npm --prefix server run build && npm --prefix server run start:prod",
+    "backup": "npm --prefix server run build && npm --prefix server run backup",
+    "dev:h5": "npm --prefix miniapp run dev:h5",
+    "dev:mp-weixin": "npm --prefix miniapp run dev:mp-weixin",
+    "build:h5": "npm --prefix miniapp run build:h5",
+    "build:mp-weixin": "npm --prefix miniapp run build:mp-weixin",
+    "build:cloud": "npm --prefix miniapp run build:cloud",
+    "dev:admin": "npm --prefix admin run dev",
+    "build:admin": "npm --prefix admin run build",
+    "build:server": "npm --prefix server run build",
+    "build": "npm --prefix miniapp run build && npm run build:admin && npm run build:server",
+    "test": "npm --prefix miniapp run test && npm --prefix server run test",
+    "build:prod": "npm --prefix miniapp run build:prod && npm run package:server",
+    "package:server": "npm run build:admin && npm run build:server && node scripts/package-server.js"
   }
 }

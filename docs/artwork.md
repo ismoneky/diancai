@@ -1,6 +1,6 @@
 # 四时三餐的插画
 
-首页和头像通过内置 image_gen 生成，按版面取景并转为 JPEG。邀请卡主题为独立裁切的小图，标题和印章由界面排版。首页品牌字使用 [马善政楷书 Ma Shan Zheng](https://fonts.google.com/specimen/Ma+Shan+Zheng) 的标题字子集，授权文本见 [OFL](MaShanZheng-OFL.txt)。矢量图标位于 `static/icons`。默认菜品配图由 image_gen 生成，从联排图中裁切后以 JPEG 格式保存在 `static/food`。
+首页和头像通过内置 image_gen 生成，按版面取景并转为 JPEG。邀请卡主题为独立裁切的小图，标题和印章由界面排版。首页品牌字使用 [马善政楷书 Ma Shan Zheng](https://fonts.google.com/specimen/Ma+Shan+Zheng) 的标题字子集，授权文本见 [OFL](MaShanZheng-OFL.txt)。矢量图标位于 `miniapp/static/icons`。默认菜品配图由 image_gen 生成，从联排图中裁切后以 JPEG 格式保存在 `miniapp/static/food`。
 
 ## 首页和老友相聚
 

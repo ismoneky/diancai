@@ -1,0 +1,125 @@
+/* 中间的加号没有路由。四个页面共用底栏与安全区，菜谱仍只滚动内容。 */
+.tab-page { --dock:calc(62px + env(safe-area-inset-bottom)); --dock-gap:46px; }
+.tab-page .main { padding-bottom:calc(var(--dock-gap) + var(--dock)); }
+.tab-page.kitchen-page .main { padding-bottom:var(--dock); }
+.tab-page .cookbook { padding-bottom:var(--dock-gap); }
+.diary-dock {
+  position:fixed; z-index:20; bottom:0; left:0; right:0; height:var(--dock);
+  display:flex; align-items:flex-start; background:#fff; border-top:1px solid var(--line);
+}
+.dock-item {
+  flex:1; min-width:0; height:59px; display:flex; flex-direction:column; align-items:center;
+  justify-content:flex-end; padding-bottom:5px; font-size:11px; color:var(--sub); gap:3px;
+}
+.dock-item.chosen { color:var(--accent); font-weight:600; }
+.dock-icon,.dock-icon image { width:24px; height:24px; position:relative; display:block; }
+.pen-plus {
+  --size:27px; position:relative; flex:none; width:var(--size); height:var(--size);
+  border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px #fff;
+}
+.pen-plus::before,.pen-plus::after {
+  content:""; background:#fff; position:absolute; top:calc(50% - 1px); height:2px;
+  left:26%; width:48%; border-radius:2px;
+}
+.pen-plus::after { transform:rotate(90deg); }
+/* 让凸出底栏的部分也在按钮热区内，五个标签仍然对齐。 */
+.dock-record { --press-opacity:1; height:93px; margin-top:-34px; gap:5px; }
+.dock-record .pen-plus {
+  --size:54px;
+  background:linear-gradient(155deg,#de6742,var(--accent) 78%);
+  box-shadow:0 0 0 4px white,0 4px 14px rgba(167,62,36,.27);
+  transition:transform .38s cubic-bezier(.22,1.7,.4,1);
+}
+.dock-record .pen-plus::before,.dock-record .pen-plus::after {
+  top:25px; left:14px; width:26px; height:4px;
+}
+.pen-leaves {
+  position:absolute; top:5px; right:12px; width:0; height:0;
+  transform:rotate(26deg); transition:transform .45s cubic-bezier(.22,1.8,.4,1);
+}
+.pen-leaves::before,.pen-leaves::after {
+  content:""; position:absolute; bottom:0; box-sizing:content-box; border:2px solid white;
+  border-radius:100% 0 100% 0; background:#edab50;
+}
+.pen-leaves::before { right:-2px; width:9px; height:10px; transform:scaleX(-1); background:#984929; }
+.pen-leaves::after { left:-2px; width:13px; height:11px; }
+.dock-record.button-hover .pen-plus,.dock-record:active .pen-plus {
+  transform:translateY(2px) scale(.9); transition:transform .09s ease-out;
+}
+.dock-record.button-hover .pen-leaves,.dock-record:active .pen-leaves {
+  transform:rotate(6deg); transition:transform .09s ease-out;
+}
+@media (prefers-reduced-motion:reduce) {
+  .dock-record .pen-plus,.dock-record .pen-leaves { transition:none; }
+  .dock-record.button-hover .pen-plus,.dock-record:active .pen-plus,
+  .dock-record.button-hover .pen-leaves,.dock-record:active .pen-leaves { transition:none; }
+}
+.shell button.first-note {
+  position:fixed; z-index:30; bottom:calc(var(--dock, 10px) + var(--dock-gap, 18px)); left:50%;
+  transform:translateX(-50%); background:#fff9f2; box-shadow:0 4px 24px rgba(91,54,38,.11);
+  border-radius:16px; padding:13px 17px; color:#8f402b; font-size:clamp(16px,4.8vw,21px);
+  white-space:nowrap; animation:ink-fade 2.8s ease-in-out forwards;
+}
+@keyframes ink-fade { 0%,100% {opacity:0} 10%,86% {opacity:1} }
+/* #ifdef H5 */
+@media(min-width:861px) {
+  .tab-page { --dock:0px; --dock-gap:26px; }
+  .diary-dock { display:none; }
+}
+/* #endif */
+.source-row { padding:10px 8px; border-radius:12px; --press-fill:var(--faint); font-size:16px; font-weight:500; }
+.source-icon { width:38px; height:38px; border-radius:50%; background:#f8f5f2; }
+.today-options { padding-bottom:12px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+.pair-meal { padding:13px 10px; border-radius:10px; margin-top:5px; }
+.pair-meal.paired,.linked-meal { background:var(--faint); color:var(--accent-ink); }
+.linked-meal { padding:12px; border-radius:12px; }
+.linked-meal .text-action { flex:none; }
+.record-picture { position:relative; }
+.record-picture .full { display:block; height:clamp(108px,23vh,210px); border-radius:13px; }
+.record-picture .close { position:absolute; right:8px; top:8px; background:rgba(20,18,18,.6); }
+.record-text { display:block; width:100%; height:94px; padding:10px 2px; font-size:16px; line-height:1.65; }
+.record-tools { min-height:44px; font-size:14px; color:var(--soft-ink); }
+.record-tools picker .line { padding:9px 0; }
+.record-details { min-height:46px; font-size:14px; color:var(--sub); border-top:1px solid var(--line); margin-top:8px; }
+.record-fields .line { margin:9px 0; }
+.record-fields .party-size { width:78px; }
+
+/* 日记扉页，取原聚餐插画右侧餐桌。 */
+.front-page { max-width:530px; margin:0 auto; text-align:center; }
+@media (min-height:760px) and (max-width:620px) {
+  .front-page { padding-top:clamp(6px,2vh,20px); }
+  .front-copy { padding-top:1vh; }
+  .front-copy .purpose { margin-bottom:6vh; }
+}
+.front-art { position:relative; overflow:hidden; height:clamp(145px,51vw,282px); border-radius:18px; }
+.front-art image { display:block; width:158%; height:100%; margin-left:-58%; }
+.front-art::after {
+  content:""; position:absolute; bottom:0; left:0; right:0; height:26%;
+  background:linear-gradient(to bottom,rgba(255,255,255,0),#fff);
+}
+.prologue { font-size:clamp(18px,5.6vw,26px); line-height:1.8; color:#392e26; margin-top:clamp(14px,4vh,44px); }
+.purpose { color:var(--soft-ink); font-size:15px; margin:clamp(14px,3vh,26px) 0 clamp(22px,5vh,46px); }
+.front-actions { display:flex; justify-content:center; gap:14px; }
+.front-action { flex:1; min-width:0; max-width:165px; }
+.front-action:only-child { max-width:218px; }
+.front-action button { width:100%; height:48px; padding:0 10px; font-size:16px; }
+.front-action .secondary .ico { filter:sepia(1) saturate(4) hue-rotate(323deg); }
+.front-action .dim { margin-top:10px; letter-spacing:.5px; }
+.diary-hero { margin-bottom:26px; }
+.layout.calendar-first { margin-top:0; }
+.next-meal { margin:0 0 22px; border-bottom:1px solid var(--line); padding-bottom:16px; }
+.our-kitchen { max-width:700px; margin:auto; }
+.our-days { padding:18px; background:#fcf6ee; line-height:1.85; font-size:14px; border-radius:16px; margin-bottom:28px; }
+.our-days .stats { justify-content:space-around; margin:15px 0; }
+.our-kitchen .text-action { flex:none; }
+@media (min-width:861px) {
+  .front-page { display:flex; align-items:center; justify-content:space-between; max-width:none; min-height:65vh; }
+  .front-art { width:54%; height:28vw; max-height:340px; }
+  .front-copy { width:44%; }
+  .prologue { margin-top:0; font-size:clamp(22px,2.15vw,28px); }
+}
+@media (max-height:710px) and (max-width:620px) {
+  .front-art { height:min(48vw,27vh); }
+  .prologue { margin-top:13px; line-height:1.65; font-size:clamp(18px,5.2vw,22px); }
+  .purpose { margin:12px 0 20px; font-size:14px; }
+}

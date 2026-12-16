@@ -1,0 +1,35 @@
+{
+  "name": "sishi-miniapp",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev:h5": "node scripts/uni.js",
+    "dev:mp-weixin": "node scripts/uni.js -p mp-weixin",
+    "build:h5": "node scripts/uni.js build",
+    "build:mp-weixin": "node scripts/uni.js build -p mp-weixin",
+    "build:cloud": "node scripts/cloud-env.js && npm run build:mp-weixin",
+    "build": "npm run build:mp-weixin && npm run build:h5",
+    "build:prod": "node scripts/production.js && npm run build:mp-weixin",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030920261208003",
+    "@dcloudio/uni-components": "3.0.0-5030920261208003",
+    "@dcloudio/uni-h5": "3.0.0-5030920261208003",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208003",
+    "vue": "3.4.21",
+    "vue-i18n": "9.14.5"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030920261208003",
+    "@dcloudio/uni-stacktracey": "3.0.0-5030920261208003",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "@vitejs/plugin-vue": "5.2.4",
+    "esbuild": "0.20.2",
+    "vite": "5.2.8"
+  }
+}

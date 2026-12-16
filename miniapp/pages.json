@@ -1,0 +1,147 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "四时三餐",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/dinner/index",
+      "style": {
+        "navigationBarTitleText": "小聚",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/kitchen/index",
+      "style": {
+        "navigationBarTitleText": "菜谱",
+        "disableScroll": true
+      }
+    },
+    {
+      "path": "pages/wish/index",
+      "style": {
+        "navigationBarTitleText": "许愿池",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/memory/index",
+      "style": {
+        "navigationBarTitleText": "我们",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/kitchen/today",
+      "style": { "navigationBarTitleText": "今日吃什么" }
+    },
+    {
+      "path": "pages/kitchen/members",
+      "style": {
+        "navigationBarTitleText": "家人与好友"
+      }
+    },
+    {
+      "path": "pages/kitchen/settings",
+      "style": {
+        "navigationBarTitleText": "厨房管理"
+      }
+    },
+    {
+      "path": "pages/dinner/detail",
+      "style": {
+        "navigationBarTitleText": "小聚详情",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/dinner/create",
+      "style": {
+        "navigationBarTitleText": "写张请柬"
+      }
+    },
+    {
+      "path": "pages/dinner/invitation",
+      "style": {
+        "navigationBarTitleText": "邀你入席"
+      }
+    },
+    {
+      "path": "pages/dinner/card",
+      "style": { "navigationBarTitleText": "一封请柬" }
+    },
+    {
+      "path": "pages/dinner/shopping",
+      "style": {
+        "navigationBarTitleText": "采购单",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/recipe/detail",
+      "style": {
+        "navigationBarTitleText": "菜品详情"
+      }
+    },
+    {
+      "path": "pages/recipe/edit",
+      "style": {
+        "navigationBarTitleText": "编辑菜谱"
+      }
+    },
+    {
+      "path": "pages/recipe/search",
+      "style": {
+        "navigationBarTitleText": "想吃点什么"
+      }
+    },
+    {
+      "path": "pages/recipe/cooking",
+      "style": {
+        "navigationBarTitleText": "做菜模式"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#ffffff"
+  },
+  "tabBar": {
+    "color": "#737171",
+    "selectedColor": "#b84932",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "三餐",
+        "iconPath": "static/tabbar/notebook.png",
+        "selectedIconPath": "static/tabbar/notebook-active.png"
+      },
+      {
+        "pagePath": "pages/dinner/index",
+        "text": "小聚",
+        "iconPath": "static/tabbar/table.png",
+        "selectedIconPath": "static/tabbar/table-active.png"
+      },
+      {
+        "pagePath": "pages/kitchen/index",
+        "text": "菜谱",
+        "iconPath": "static/tabbar/wok.png",
+        "selectedIconPath": "static/tabbar/wok-active.png"
+      },
+      {
+        "pagePath": "pages/memory/index",
+        "text": "我们",
+        "iconPath": "static/tabbar/people.png",
+        "selectedIconPath": "static/tabbar/people-active.png"
+      }
+    ]
+  }
+}

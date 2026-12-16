@@ -13,7 +13,7 @@ const stages={open:'点菜中',fixed:'已定菜单',done:'已结束'}
 const scopes={friends:'亲友小聚',private:'专属邀约',family:'家人小聚'}
 const rows=computed(()=>s.kitchen.events.filter(e=>(e.stage==='done')===past.value)
   .sort((a,b)=>(past.value?-1:1)*(a.date+a.time).localeCompare(b.date+b.time)))
-const person=uid=>s.kitchen.members[uid]?.name || '昔日好友'
+const person=uid=>meal.value?.attendees?.[uid]?.name || meal.value?.guests?.[uid]?.name || s.kitchen.members[uid]?.name || '昔日好友'
 const find=ref('')
 const events=computed(()=>rows.value.filter(e=>[e.title,...e.menu.map(d=>d.name)].some(name=>name.includes(find.value.trim()))))
 async function update(op,params) {

@@ -2,7 +2,7 @@
 set -eu
 umask 077
 : "${DATA_DIR:?Missing DATA_DIR}"
-folder=$(node server/backup.js)
+folder=$(node server/dist/backup.js)
 printf 'Local snapshot %s\n' "$folder"
 if [ -n "${RESTIC_REPOSITORY:-}" ]; then
   : "${RESTIC_PASSWORD_FILE:?Missing RESTIC_PASSWORD_FILE}"
