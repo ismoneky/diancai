@@ -8,7 +8,6 @@ export interface Documents {
   config: Document
   get(key: string): Promise<Document | null>
   save(row: Document): void
-  summaries(): Iterable<Document>
 }
 export type Transaction = <T>(work: (db: Documents) => Promise<T>) => Promise<T>
 
@@ -18,7 +17,7 @@ interface Storage {
   deleteImage(file: string): Promise<void>
   present(command: Command, result: Document, uid: string): Document
 }
-const model = require('../../../shared/domain/model')
+const model = require('../domain/model')
 export const check: (condition: unknown, message?: string) => asserts condition = model.check
 export const validId: (value: unknown, prefix: string) => boolean = model.validId
 export const canReadMemories: (k: Document, meal: Document, uid: string) => boolean = model.canReadMemories
@@ -30,8 +29,8 @@ export const uploaded: symbol = model.uploaded
 export const { starter, categories }: {
   starter: () => Document[]
   categories: Record<string, string>
-} = require('../../../shared/domain/starter')
+} = require('../domain/starter')
 export const { documents, createService }: {
   documents: (read: (id: string) => Document | null, seed?: ((db: Documents, user: Document) => void) | null) => Documents
   createService: (storage: Storage) => RunCommand
-} = require('../../../shared/domain/service')
+} = require('../domain/service')

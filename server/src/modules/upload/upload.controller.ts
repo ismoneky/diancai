@@ -8,10 +8,11 @@ import { Folder, UploadService } from './upload.service'
 export class UploadController {
   constructor(private readonly uploads: UploadService, private readonly config: Config) {}
 
-  @Get(['photos/:name', 'covers/:name'])
+  @Get(['photos/:name', 'covers/:name', 'avatars/:name'])
   send(@Param('name') name: string, @Query('until') until: unknown, @Query('sig') sig: unknown,
     @Query('ref') ref: unknown, @Res() res: Response) {
-    const folder: Folder = res.req.path.startsWith('/photos/') ? 'photos' : 'covers'
+    const folder: Folder = res.req.path.startsWith('/photos/') ? 'photos' :
+      res.req.path.startsWith('/avatars/') ? 'avatars' : 'covers'
     if (!this.uploads.allowed(folder, name, until, sig, ref)) return res.sendStatus(403)
     res.set('Cache-Control', 'private, no-store').sendFile(name, { root: join(this.config.dir, folder), cacheControl: false })
   }

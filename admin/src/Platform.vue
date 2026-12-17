@@ -71,7 +71,7 @@ const displayTime=name=>name?new Date(name.slice(0,11)+name.slice(11,19).replace
       <b>数据备份</b>
       <span>最近本机备份　{{displayTime(backups.snapshots[0])}}</span>
       <span>异地备份　{{backups.remote || '暂无成功记录'}}</span>
-      <small>包含数据库、菜谱封面和回忆照片。本机保留最近 3 份，异地任务在服务器配置。</small>
+      <small>包含数据库、头像、菜谱封面和回忆照片。本机保留最近 3 份，异地任务在服务器配置。</small>
     </div>
     <div class="filters">
       <div class="chips"><button :class="{selected:group==='users'}" @click="group='users'">用户管理</button><button :class="{selected:group==='rooms'}" @click="group='rooms'">厨房管理</button></div>
@@ -80,7 +80,9 @@ const displayTime=name=>name?new Date(name.slice(0,11)+name.slice(11,19).replace
     <div class="panel">
       <div v-for="row in list" :key="row.id" class="row line">
         <img v-if="group==='users'" :src="face(row.avatar)" alt="" class="avatar">
-        <div class="grow clip"><b>{{row.name || '未设置昵称'}}</b><small>{{row.id}}</small></div>
+        <div class="grow clip"><b>{{row.name || '未设置昵称'}}</b><small>{{row.id}}</small>
+          <small v-if="group==='users'">{{row.wechatBound?'微信已绑定':'未绑定微信'}}<template v-if="row.lastLoginAt"> · 上次登录 {{new Date(row.lastLoginAt).toLocaleString('zh-CN')}}</template></small>
+        </div>
         <span class="muted">{{row.count}}{{group==='users'?' 个厨房':' 位成员'}}</span>
         <span class="status" :class="{off:row.disabled}">{{row.disabled?'已停用':'正常'}}</span>
         <button class="link" :disabled="row.id===s.me.id" @click="status(row)">{{row.disabled?'恢复':'停用'}}</button>

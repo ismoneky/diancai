@@ -3,10 +3,10 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
-const { createLocal } = require('./local')
-const { id } = require('../../shared/domain/model')
-const { search, parseRecipe } = require('../../shared/domain/search')
-const { parse } = require('../../shared/domain/shopping')
+const { createLocal, samplePhoto } = require('./local')
+const { id } = require('../dist/domain/model')
+const { search, parseRecipe } = require('../dist/domain/search')
+const { parse } = require('../dist/domain/shopping')
 
 const getInvitation = k => k.id+'.'+k.invite
 const payload = (scope='friends',invited=[]) => ({
@@ -196,7 +196,7 @@ test('小聚结束，默认只向参加者返回回忆和照片，公开可撤�
   await assert.rejects(at(friend,'remember',{text:'我不在场'}))
   await assert.rejects(at(friend,'photos'))
   await assert.rejects(at(guest,'publicMemory',{published:true}))
-  const image=fs.readFileSync(path.join(__dirname,'../../miniapp/static/art/face1.jpg')).toString('base64')
+  const image=await samplePhoto()
   await assert.rejects(at(friend,'remember',{image}))
   const posted=await at(guest,'remember',{text:'明年再见',image})
   const {photo,id}=posted.meal.memories[0]

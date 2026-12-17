@@ -1,4 +1,4 @@
-const { validId, id, token, check, text, profile, kitchen, addMember, isFamily, cleanName, has, recipe, uniqueName, visible, canReadMemories, indexMeal, newMeal, kitchenView, mealView } = require('./model')
+const { validId, id, token, check, text, profile, needsProfile, updateProfile, kitchen, addMember, isFamily, cleanName, has, recipe, uniqueName, visible, canReadMemories, indexMeal, newMeal, kitchenView, mealView } = require('./model')
 const { get, toggle } = require('./lists')
 const { shopping } = require('./shopping')
 const { writeEntry, readEntries, canWriteMemory } = require('./diary')
@@ -31,16 +31,17 @@ async function execute(db, uid, p, workspace = false, newFile = '') {
   if (workspace && p.room) check(k,'仅厨房创建人可以管理这个厨房')
   let e = null
   let message = ''
-  if (p.op === 'profile') {
-    const input = profile(p.data)
-    check(!config || input.avatar===user.avatar || config.avatars.includes(input.avatar),'请选择可用头像')
-    Object.assign(user,input)
-    db.save(user)
+  function saveProfile(data) {
+    updateProfile(db,user,data)
     for (const r of rooms) {
       Object.assign(r.members[uid],profile(user))
       db.save(r)
     }
+  }
+  if (p.op === 'profile') {
+    saveProfile(p.data)
   } else if (p.op === 'createKitchen') {
+    if (needsProfile(user) && p.profile) saveProfile(p.profile)
     check(user.name,'请先设置昵称')
     check(config?.allowCreate!==false,'暂时不能新建厨房')
     k = kitchen(user,p.name,!!p.starter && !config)
@@ -49,14 +50,16 @@ async function execute(db, uid, p, workspace = false, newFile = '') {
     db.save(user)
     db.save(k)
   } else if (p.op === 'join' || p.op === 'previewJoin') {
-    const [rid,code] = String(p.invitation).trim().split('.')
+    check(typeof p.invitation==='string' && p.invitation.trim().split('.').length===2,'邀请码格式不对')
+    const [rid,code] = p.invitation.trim().split('.')
     check(validId(rid,'k') && !!code, '邀请码格式不对')
     const target = await db.get(rid)
     check(target && !target.disabled && target.invite === code, '邀请不存在或已失效')
-    if (p.op === 'previewJoin') return { room:target.id, name:target.name, joined:member(target,uid), me:user }
-    check(user.name,'请先设置昵称')
+    if (p.op === 'previewJoin') return { room:target.id, name:target.name, joined:member(target,uid) }
     k = target
     if (!member(k,uid)) {
+      if (needsProfile(user) && p.profile) saveProfile(p.profile)
+      check(!needsProfile(user),'请先设置昵称')
       addMember(k,user)
       await updateVisits(db,k,user)
       rooms.push(k)
@@ -69,7 +72,10 @@ async function execute(db, uid, p, workspace = false, newFile = '') {
     if (!k) k = rooms[0]
     // 只为主动打开日记的新用户准备个人厨房。请柬、入厨链接、工作台不触发。
     if (p.diaryHome && !workspace && !p.room && !p.invitation && !user.rooms.length && config?.allowCreate!==false) {
-      if (!user.name) user.name='小家主人'
+      if (!user.name) {
+        user.name='小家主人'
+        user.nickname=''
+      }
       k = kitchen(user,'我的小家',!config)
       if (config) k.recipes=config.recipes.map(r=>({...r,id:id('r'),rev:1}))
       rooms.push(k)
@@ -126,6 +132,7 @@ async function execute(db, uid, p, workspace = false, newFile = '') {
     } else if (p.op === 'rotate') {
       check(manager)
       k.invite = token()
+      k.inviteIssuer = uid
     } else if (p.op === 'member') {
       check(k.owner === uid && member(k,p.uid) && p.uid !== uid)
       check(['family','friend','remove'].includes(p.role))
@@ -136,6 +143,7 @@ async function execute(db, uid, p, workspace = false, newFile = '') {
         await removeMemberSeats(db,k,other)
         db.save(other)
         k.invite = token()
+        k.inviteIssuer = uid
       } else k.members[p.uid].role = p.role
     } else if (p.op === 'batchRecipes') {
       check(manager)
@@ -206,7 +214,8 @@ async function execute(db, uid, p, workspace = false, newFile = '') {
   }
   const guest=k && !member(k,uid)
   const view=e && mealView(k,e,uid)
-  const {visits,...account}=user
+  const {name,avatar,visits,taste,avoid,hasRecorded,nickname,wxNickname}=user
+  const account={id:uid,name,avatar,taste,avoid,hasRecorded,nickname,wxNickname,rooms:user.rooms,needsProfile:needsProfile(user)}
   return {
     firstRecord,
     ...(config ? {settings:{avatars:config.avatars,themes:config.themes,online:config.online,

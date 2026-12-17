@@ -1,6 +1,7 @@
 import previewStore from './preview-store'
 
 const key='ss-device-preview-v1'
+export const backend='preview'
 export const previewMode=true
 export const selfHosted=false
 export const scanLogin=()=>{}

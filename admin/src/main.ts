@@ -2,7 +2,7 @@ import {createApp} from 'vue'
 import {ElButton,ElCheckbox,ElDialog,ElDrawer,ElDropdown,ElDropdownItem,ElDropdownMenu,ElIcon,
   ElInput,ElOption,ElSelect,ElSwitch} from 'element-plus'
 import 'element-plus/dist/index.css'
-import '../../shared/brush.css'
+import './brush.css'
 import './style.css'
 import App from './App.vue'
 

@@ -8,21 +8,20 @@ const {execFileSync}=require('node:child_process')
 const {createServer}=require('../dist/main')
 const {uidFor}=require('../dist/modules/auth/auth.service')
 const {snapshot}=require('../dist/backup')
+const {samplePhoto}=require('./local')
 
 const appId='wx-test'
 const wxId=name=>uidFor(appId+'/'+name)
 test('备份命令默认和正式服务读同一个库，预览库需要显式指定，DATA_DIR 优先',async t=>{
   const cwd=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'sishi-backup-cli-')))
   t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}))
-  for (const part of ['server/dist','shared/domain']) {
-    fs.cpSync(path.resolve(__dirname,'../..',part),path.join(cwd,part),{recursive:true})
-  }
+  fs.cpSync(path.resolve(__dirname,'../dist'),path.join(cwd,'dist'),{recursive:true})
   for (const folder of ['data','data/production','external']) {
     const service=await createServer({dir:path.join(cwd,folder),production:false})
     await service.close()
   }
   function backup(args=[],env={}) {
-    const output=execFileSync(process.execPath,['server/dist/backup.js',...args],{
+    const output=execFileSync(process.execPath,['dist/backup.js',...args],{
       cwd,env:{NODE_NO_WARNINGS:'1',...env},encoding:'utf8',stdio:['ignore','pipe','pipe']
     }).trim()
     assert.ok(fs.existsSync(path.join(output,'sishi.db')))
@@ -36,7 +35,7 @@ test('备份命令默认和正式服务读同一个库，预览库需要显式�
 const wxOptions={production:true,appId,appSecret:'test-secret',admins:[wxId('root')],
   exchange:async code=>['owner','guest','root','host'].includes(code)?code:null}
 async function setup(t,options={}) {
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sishi-api-'))
+  const dir=options.dir || fs.mkdtempSync(path.join(os.tmpdir(),'sishi-api-'))
   const service=await createServer({dir,...wxOptions,...options})
   const server=await service.app.listen(0,'127.0.0.1')
   t.after(async()=>{
@@ -69,8 +68,95 @@ async function setup(t,options={}) {
   return {post,account,browser,url,dir,run:service.run}
 }
 
+test('健康检查不需要微信登录，无法读取业务库时返回 503，响应不包含内部信息',async t=>{
+  const {url,dir}=await setup(t)
+  const probe=()=>fetch(url+'/healthz')
+  const ok=await probe()
+  assert.equal(ok.status,200)
+  assert.equal(ok.headers.get('cache-control'),'no-store')
+  assert.equal(ok.headers.get('set-cookie'),null)
+  assert.deepEqual(await ok.json(),{status:'ok'})
+  const db=new DatabaseSync(path.join(dir,'sishi.db'))
+  try { db.exec('ALTER TABLE docs RENAME TO unavailable') } finally { db.close() }
+  const failed=await probe()
+  assert.equal(failed.status,503)
+  assert.equal(failed.headers.get('cache-control'),'no-store')
+  assert.deepEqual(await failed.json(),{status:'unavailable'})
+})
+
+test('旧会话重新验证微信，保留旧厨房、待确认请柬和用户编号，重启不会重复迁移',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sishi-upgrade-'))
+  const old=new DatabaseSync(path.join(dir,'sishi.db'))
+  const uid=wxId('owner'),guest=wxId('guest'),room='k'+'1'.repeat(18),meal='e'+'2'.repeat(18)
+  const token='a'.repeat(64)
+  const entry={id:meal,title:'火锅',stage:'open',date:'2027-01-02',time:'18:30',theme:'garden',
+    scope:'private',host:uid,answers:{[uid]:'yes'},invited:[],guests:{},people:[uid],rev:2}
+  old.exec('CREATE TABLE docs(id TEXT PRIMARY KEY,value TEXT); CREATE TABLE sessions(hash TEXT PRIMARY KEY,uid TEXT,kind TEXT,expires INTEGER)')
+  old.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(require('node:crypto').createHash('sha256').update(token).digest('hex'),uid,'wx',Date.now()+60000)
+  for (const row of [
+    {id:uid,name:'小满',avatar:1,rooms:[room]}, {id:guest,name:'小米',avatar:2,rooms:[],visits:[{room,meal}]},
+    {id:room,name:'老屋',owner:uid,members:{[uid]:{id:uid,role:'owner'}},recipes:[],events:[entry]},
+    {...entry,kitchen:room,place:'家里',guestPass:'test',requests:[{id:guest,name:'小米',avatar:2}],
+      dishes:[],shopping:{},extra:[],memories:[],rating:{}}
+  ]) old.prepare('INSERT INTO docs VALUES(?,?)').run(row.id,JSON.stringify(row))
+  old.close()
+  const first=await createServer({...wxOptions,dir})
+  try {
+    const server=await first.app.listen(0,'127.0.0.1')
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/sishi',{method:'POST',
+      headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{"op":"state"}'})
+    assert.equal(response.status,401)
+  } finally { await first.close() }
+  const {account}=await setup(t,{dir})
+  const user=await account('owner'),visitor=await account('guest')
+  const initial=await user.mini('state',{room,meal})
+  assert.equal(initial.me.id,uid)
+  assert.equal(initial.me.name,'小满')
+  assert.equal(initial.rooms.length,1)
+  assert.equal(initial.meal.requests[0].name,'小米')
+  await visitor.mini('state',{room,meal},400)
+  await user.mini('reviewSeat',{room,meal,uid:guest,accept:true})
+  assert.equal((await visitor.mini('state',{room,meal})).meal.place,'家里')
+  assert.equal((await visitor.mini('state')).rooms.length,0)
+})
+
+test('微信登录先建立唯一账号，未打开任何业务页面也能扫码，身份标识不会下发',async t=>{
+  const {account,browser}=await setup(t,{exchange:async code=>code==='again'?'guest':code})
+  const admin=(await browser((await account('root')).auth)).web
+  const [first,again]=await Promise.all([account('guest'),account('again')])
+  const {users}=await admin('overview')
+  assert.equal(users.length,2)
+  const row=users.find(u=>u.id===wxId('guest'))
+  assert.equal(row.wechatBound,true)
+  assert.ok(row.lastLoginAt>0)
+  assert.equal(row.count,0)
+  assert.equal((await (await browser(first.auth)).web('init')).me.id,row.id)
+  const state=await again.mini('state')
+  assert.equal(state.me.id,row.id)
+  assert.equal(state.kitchen,null)
+  assert.doesNotMatch(JSON.stringify([users,state]),/open_?id|union_?id|wx-test|guest/i)
+})
+
+test('测试与正式各跑一份服务时，同一微信用户的厨房、会话和扫码确认彼此独立',async t=>{
+  const trial=await setup(t),prod=await setup(t)
+  const a=await trial.account('owner'),b=await prod.account('owner')
+  const first=await a.mini('state',{diaryHome:true})
+  await a.mini('profile',{data:{name:'体验账号'}})
+  const second=await b.mini('state',{diaryHome:true})
+  assert.equal(first.me.id,second.me.id)
+  assert.notEqual(first.kitchen.id,second.kitchen.id)
+  assert.notEqual(second.me.name,'体验账号')
+  await prod.post('sishi',{op:'state'},a.auth,401)
+  await trial.post('sishi',{op:'state'},b.auth,401)
+  const {scan,key}=await trial.post('auth/qr')
+  await prod.post('confirm',{scan},b.auth,400)
+  assert.equal((await trial.post('auth/poll',{key})).waiting,true)
+  await trial.post('confirm',{scan},a.auth)
+  assert.ok((await trial.post('auth/poll',{key})).cookie)
+})
+
 async function guestTable(t) {
-  const {account,url,dir}=await setup(t)
+  const {account,browser,url,dir}=await setup(t)
   const owner=(await account('owner')).mini
   const guest=(await account('guest')).mini
   const other=(await account('host')).mini
@@ -82,8 +168,47 @@ async function guestTable(t) {
   const {meal}=await owner('createMeal',{room,data})
   const table={room,meal:meal.id}
   const ticket={...table,pass:meal.guestPass}
-  return {owner,guest,other,kitchen,data,table,ticket,url,dir}
+  return {owner,guest,other,kitchen,data,table,ticket,url,dir,account,browser}
 }
+
+test('新用户先预览厨房，再把资料和加入请求一次提交。失效、重试和同名不会串号',async t=>{
+  const {guest,owner,table,kitchen}=await guestTable(t)
+  const invitation=table.room+'.'+kitchen.invite
+  const preview=await guest('previewJoin',{invitation})
+  assert.equal(preview.joined,false)
+  assert.equal(preview.name,kitchen.name)
+  assert.deepEqual((await guest('state')).rooms,[])
+  const profile={wxNickname:'春风',nickname:'小满',avatar:1}
+  const updated=await owner('rotate',{room:table.room})
+  await guest('join',{invitation,profile},400)
+  assert.equal((await guest('state')).me.name,'')
+  const fresh=table.room+'.'+updated.kitchen.invite
+  const joined=await guest('join',{invitation:fresh,profile})
+  assert.equal(joined.me.name,'小满')
+  assert.equal(joined.me.id,wxId('guest'))
+  assert.equal(joined.rooms.length,1)
+  const again=await guest('join',{invitation:fresh,profile:{nickname:'重复提交'}})
+  assert.equal(again.me.name,'小满')
+  assert.equal(again.rooms.length,1)
+  assert.equal(again.kitchen.members[wxId('guest')].role,'friend')
+  assert.doesNotMatch(JSON.stringify(await owner('state')),/春风|wxNickname.*春风/)
+  await guest('profile',{data:{nickname:'',avatar:1}})
+  assert.equal((await guest('state')).me.name,'春风')
+  assert.equal((await owner('state')).kitchen.members[wxId('guest')].name,'春风')
+})
+
+test('自己填写的名字与默认称呼相同也能正常入厨，只有未填写过的人需要补资料',async t=>{
+  const {guest,table,kitchen}=await guestTable(t)
+  const {me}=await guest('state',{diaryHome:true})
+  assert.equal(me.needsProfile,true)
+  const invitation=table.room+'.'+kitchen.invite
+  const joined=await guest('join',{invitation,profile:{nickname:'小家主人'}})
+  assert.equal(joined.me.needsProfile,false)
+  const state=await guest('state',{room:table.room})
+  assert.equal(state.me.name,'小家主人')
+  assert.equal(state.me.needsProfile,false)
+  assert.equal(state.rooms.length,2)
+})
 
 test('后台更新后，旧版和缺版本的小程序删除请求都保留新版菜谱',async t=>{
   const {account,browser}=await setup(t)
@@ -101,6 +226,65 @@ test('后台更新后，旧版和缺版本的小程序删除请求都保留新�
   assert.equal(fresh.rev,updated.kitchen.recipes[0].rev)
   const removed=await mini('deleteRecipe',{...key,rev:fresh.rev})
   assert.ok(!removed.kitchen.recipes.some(r=>r.id===first.id))
+})
+
+test('首次申请可带微信头像，只有自己的头像或预设图可选，工作台与备份保留同一张图',async t=>{
+  const {owner,guest,other,ticket,table,url,dir,account,browser}=await guestTable(t)
+  const profile={wxNickname:'春风',nickname:'小林',avatarData:await samplePhoto()}
+  await guest('requestSeat',{...ticket,profile})
+  const view=await owner('state',table)
+  const key=view.meal.requests[0].avatar
+  assert.match(key,/^avatar-[a-f0-9]{44}$/)
+  const file=view.coverURLs[key]
+  assert.equal((await fetch(url+file.split('?')[0])).status,403)
+  assert.equal((await fetch(url+file)).status,200)
+  await other('profile',{data:{name:'小林',avatar:key}},400)
+  await guest('profile',{data:{name:'小林',avatarData:'invalid'}},400)
+  await guest('requestSeat',{...ticket,profile})
+  assert.equal(fs.readdirSync(path.join(dir,'avatars')).length,1)
+  const after=await (await account('guest')).mini('state')
+  assert.equal(after.me.avatar,key)
+  assert.equal(after.me.name,'小林')
+  assert.equal(after.me.wxNickname,'春风')
+  const admin=await browser((await account('guest')).auth)
+  const init=await admin.web('init')
+  assert.equal(init.me.avatar,key)
+  assert.equal((await fetch(url+init.coverURLs[key])).status,200)
+  assert.doesNotMatch(JSON.stringify(view),/春风|avatarData/)
+  const backup=await snapshot(dir)
+  assert.ok(fs.existsSync(path.join(backup,file.split('?')[0])))
+})
+
+test('换回插画头像会清理不再使用的文件，参与记录仍在引用的头像保留',async t=>{
+  const {guest,owner,ticket,table,dir}=await guestTable(t)
+  const profile={nickname:'小林',avatarData:await samplePhoto()}
+  await guest('requestSeat',{...ticket,profile})
+  const current=await guest('profile',{data:profile})
+  assert.equal(fs.readdirSync(path.join(dir,'avatars')).length,2)
+  await guest('profile',{data:{nickname:'小林',avatar:3}})
+  const {meal}=await owner('state',table)
+  assert.notEqual(meal.requests[0].avatar,current.me.avatar)
+  assert.deepEqual(fs.readdirSync(path.join(dir,'avatars')),[meal.requests[0].avatar.slice(7)+'.jpg'])
+})
+
+test('新来宾从请柬补全自己的资料，重复申请与重登保留同一申请，不能自选身份',async t=>{
+  const {owner,guest,ticket,table,account}=await guestTable(t)
+  const profile={wxNickname:'小林',avatar:2}
+  const preview=await guest('guestCard',ticket)
+  assert.equal(preview.profile.needsProfile,true)
+  await guest('requestSeat',{...ticket,pass:'wrong',profile},400)
+  assert.equal((await guest('state')).me.name,'')
+  await guest('requestSeat',{...ticket,uid:wxId('owner'),profile})
+  const again=(await account('guest')).mini
+  await again('requestSeat',{...ticket,profile:{nickname:'改名'}})
+  const result=await owner('state',table)
+  assert.deepEqual(result.meal.requests,[{id:wxId('guest'),name:'小林',avatar:2}])
+  const state=await guest('state')
+  assert.equal(state.me.name,'小林')
+  assert.equal(state.me.needsProfile,false)
+  assert.equal(state.kitchen,null)
+  assert.deepEqual(state.rooms,[])
+  await guest('state',table,400)
 })
 
 test('小聚请柬只能申请赴约，发起人确认前不展示地址、菜单、照片或厨房资料',async t=>{
@@ -191,7 +375,7 @@ test('来宾能从自己的小聚找到申请和旧回忆，散席后新访客�
   assert.equal((await guest('visits')).visits[0].status,'admitted')
   await guest('addDish',{...table,data:{name:'圆子'}})
   for (const stage of ['fixed','done']) await owner('stage',{...table,stage})
-  const image=fs.readFileSync(path.resolve(__dirname,'../../miniapp/static/food/pork.jpg')).toString('base64')
+  const image=await samplePhoto()
   const saved=await guest('remember',{...table,image})
   const photo=saved.meal.memories[0].photo
   const page=await owner('diaryPage',{room:table.room,ids:[table.meal]})
@@ -292,7 +476,7 @@ test('来宾入厨后可从专属名单撤邀，旧请柬、日记、照片都�
   await guest('addDish',{...table,data:{name:'小炒肉'},cook:true})
   await guest('profile',{data:{name:'春风'}})
   await guest('join',{invitation:table.room+'.'+kitchen.invite})
-  const image=fs.readFileSync(path.join(__dirname,'../../miniapp/static/food/pork.jpg')).toString('base64')
+  const image=await samplePhoto()
   const saved=await owner('remember',{...table,image,text:'合照'})
   const photo=saved.meal.memories[0].photo
   const page={room:table.room,ids:[table.meal]}
@@ -382,7 +566,7 @@ test('撤邀后先前从小聚和日记拿到的照片地址都失效，其他�
   const today={...data,date:new Date(Date.now()+8*3600000).toISOString().slice(0,10)}
   await editInvitation(owner,table,{...today,invited:[uid]})
   await guest('respond',{...table,answer:'yes'})
-  const image=fs.readFileSync(path.join(__dirname,'../../miniapp/static/art/face0.jpg')).toString('base64')
+  const image=await samplePhoto()
   const saved=await owner('remember',{...table,image})
   const photo=saved.meal.memories[0].photo
   const original=(await owner('photos',table)).photos[photo]
@@ -399,7 +583,7 @@ test('删除来宾、移出厨房后各自旧照片地址失效，日记仍可�
   const {owner,guest,other,kitchen,table,data,url}=ctx
   const room=table.room
   const today={...data,date:new Date(Date.now()+8*3600000).toISOString().slice(0,10)}
-  const image=fs.readFileSync(path.join(__dirname,'../../miniapp/static/art/face0.jpg')).toString('base64')
+  const image=await samplePhoto()
   await editInvitation(owner,table,today)
   await takeSeat(ctx)
   await owner('remember',{...table,image})
@@ -522,7 +706,7 @@ test('封面与回忆带限时签名，快照可恢复菜谱和两类文件，�
   await mini('profile',{data:{name:'小满'}})
   const room=(await mini('createKitchen',{name:'小院'})).kitchen.id
   const {web}=await browser(auth)
-  const imageData=fs.readFileSync(path.join(__dirname,'../../miniapp/static/art/face0.jpg')).toString('base64')
+  const imageData=await samplePhoto()
   await mini('saveRecipe',{room,data:{name:'错误',image:'cover-'+'a'.repeat(44)}},400)
   const result=await web('saveRecipe',{room,data:{name:'新菜谱'},imageData})
   const r=result.kitchen.recipes[0]

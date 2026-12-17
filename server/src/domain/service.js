@@ -56,7 +56,7 @@ function createService({ transaction, storeImage, deleteImage, present }) {
         throw err
       }
     }
-    if (payload.op === 'forget' || payload.op === 'deleteRecord' || record) {
+    if (payload.op === 'forget' || payload.op === 'deleteRecord' || payload.op === 'profile' || record) {
       return withCleanup(db=>execute(db,uid,payload,workspace))
     }
     const result = await run(payload)

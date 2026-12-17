@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, root, ['WX_APPID', 'WX_PREVIEW', 'VITE_'])
   // 仅无后端的微信包默认使用设备存储。真实服务连接失败时不会切换到单机数据。
   const preview = process.env.UNI_PLATFORM === 'mp-weixin' && env.WX_PREVIEW !== '0'
-    && !env.VITE_API_ORIGIN && !env.VITE_CLOUD_ENV
+    && !env.VITE_API_ORIGIN && !env.VITE_TEST_API_ORIGIN && !env.VITE_CLOUD_ENV
   return {
     envDir: root,
     resolve: {
@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
         apply: 'build',
         buildStart() {
           if (process.env.UNI_PLATFORM !== 'mp-weixin' || !env.VITE_CLOUD_ENV) return
-          for (const source of [resolve(root, 'cloudfunctions/sishi'), resolve(root, '../shared/domain')]) {
+          for (const source of [resolve(root, 'cloudfunctions/sishi'), resolve(root, '../server/src/domain')]) {
             for (const file of readdirSync(source)) {
               if (/\.(js|json)$/.test(file)) this.addWatchFile(resolve(source, file))
             }
@@ -47,9 +47,10 @@ export default defineConfig(({ mode }) => {
         '^/api/(session|sishi|confirm|admin|auth/[a-z]+)$': 'http://127.0.0.1:3211',
         '/admin/': 'http://127.0.0.1:3211',
         '/covers': 'http://127.0.0.1:3211',
+        '/avatars': 'http://127.0.0.1:3211',
         '/photos': 'http://127.0.0.1:3211'
       },
-      fs: { allow: [root, resolve(root, '../shared'), resolve(compiler.resolve('vite'), '../../..')], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**', '**/server/**', '**/deploy/**'] }
+      fs: { allow: [root, resolve(compiler.resolve('vite'), '../../..')], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**', '**/server/**', '**/deploy/**'] }
     }
   }
 })

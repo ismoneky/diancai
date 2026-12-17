@@ -1,16 +1,17 @@
 import { computed, reactive, ref } from 'vue'
-import { api, previewMode } from '@/api'
+import { api, previewMode, backend } from '@/api'
 export { previewMode }
 import { pageURL, go, switchTab } from '@/utils/navigation'
-import { mealInvitePath } from '@/utils/invitation'
+import { mealInvitePath, kitchenCode } from '@/utils/invitation'
 import { art, fullDate, toast } from '@/utils/display'
 import { dishKey, orderable, onTable } from '@/utils/meeting'
 import { createReminder } from '@/utils/reminder'
 export * from '@/utils/display'
 
+export const scopedKey = key => previewMode || backend === 'local' ? key : key + ':' + backend
 export const reminder = reactive(createReminder({
-  read: key => uni.getStorageSync(key),
-  write: (key, value) => uni.setStorageSync(key, value)
+  read: key => uni.getStorageSync(scopedKey(key)),
+  write: (key, value) => uni.setStorageSync(scopedKey(key), value)
 }))
 export const s = reactive({
   settings:{}, me:null, kitchen:null, rooms:[], meal:null, dialog:null, busy:false, offline:false
@@ -46,6 +47,9 @@ export function nav(tab) {
   switchTab(tab)
 }
 export function visit(name, params = {}, replace = false) {
+  if (!previewMode && family.value && me.value.needsProfile && ['create','members'].includes(name)) {
+    return open('profile',{next:{name,params,replace}})
+  }
   close()
   go(name, { room:s.kitchen?.id, meal:s.meal?.id, ...params }, replace)
 }
@@ -65,7 +69,6 @@ export function openWish(wish) {
 }
 
 let requestNumber = 0
-const backend=import.meta.env.VITE_CLOUD_ENV || import.meta.env.VITE_API_ORIGIN || 'local'
 const roomKey=previewMode?'ss-preview-active':'ss-active-'+backend
 const cacheKey='ss-recent-'+backend
 function apply(result) {
@@ -95,7 +98,7 @@ function apply(result) {
   }
 }
 // 冷启动、分享直达和切换小聚共用同一个入口。失效的邀请不能回退到其他厨房的缓存。
-export async function loadState({room, meal, join} = {}, force = false) {
+export async function loadState({room, meal, join, diaryHome=true} = {}, force = false) {
   if (!force && s.offline && meal && !join) {
     const cache = uni.getStorageSync(cacheKey)
     if (cache?.me?.id === s.me?.id && cache?.kitchen?.id === room && cache?.meal?.id === meal) {
@@ -107,7 +110,7 @@ export async function loadState({room, meal, join} = {}, force = false) {
   const lastRoom = (!s.kitchen?.guest && s.kitchen?.id) || uni.getStorageSync(roomKey) || ''
   try {
     const result = await api({ op:'state', room:room || (meal ? lastRoom : ''), preferredRoom:lastRoom,
-      meal, invitation:join || meal, diaryHome:!room && !join && !meal })
+      meal, invitation:join || meal, diaryHome:diaryHome && !room && !join && !meal })
     if (seq !== requestNumber) return false
     if (room && result.kitchen?.id !== room) throw new Error('请先加入这个厨房')
     apply(result)
@@ -122,7 +125,9 @@ export async function loadState({room, meal, join} = {}, force = false) {
     throw err
   }
 }
-export async function joinFromLink(code) {
+export async function joinFromLink(raw) {
+  const code=kitchenCode(raw)
+  if (!code) throw new Error('请检查厨房邀请码或链接')
   const target = await api({ op:'previewJoin', invitation:code })
   if (target.joined) await switchKitchen(target.room)
   else open('join', { code, name:target.name })

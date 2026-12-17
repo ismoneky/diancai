@@ -1,7 +1,7 @@
 import {reactive} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 
-type User = { id: string; name: string; avatar: number }
+type User = { id: string; name: string; avatar: number | string }
 type Room = { id: string; name: string; role: string }
 interface Workspace {
   me: User | null
@@ -18,7 +18,8 @@ interface Workspace {
 export const state=reactive<Workspace>({
   me:null, kitchen:null, rooms:[], platform:false, config:{}, covers:[], urls:{}, local:false, page:'recipes'
 })
-export const face=(avatar: number)=>'/static/art/face'+(avatar || 0)+'.jpg'
+export const face=(avatar: number | string)=>typeof avatar==='string'
+  ? state.urls[avatar] || '/static/art/face0.jpg' : '/static/art/face'+(avatar || 0)+'.jpg'
 export const photo=(image: string)=>state.urls[image] || (image && !image.startsWith('cover-') ? '/static/food/'+image+'.jpg' : '/static/icons/bowl.svg')
 export const confirmAction=(title: string,content: string,confirmButtonText='确定')=>ElMessageBox.confirm(content,title,{
   confirmButtonText,cancelButtonText:'取消',distinguishCancelAndClose:false

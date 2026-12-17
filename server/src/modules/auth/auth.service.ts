@@ -21,7 +21,8 @@ export class AuthService {
   private readonly cookieOptions: { httpOnly: true, secure: boolean, sameSite: 'strict', path: string }
 
   constructor(private readonly config: Config, private readonly db: DatabaseService, private readonly users: UserService) {
-    this.kind = config.production ? 'wx' : 'local'
+    // 旧版 wx 会话没有绑定记录，客户端遇到 401 会用微信 code 静默重登。
+    this.kind = config.production ? 'wx:' + config.options.appId : 'local'
     this.cookieOptions = { httpOnly: true, secure: config.production, sameSite: 'strict', path: '/api' }
     db.sql.exec('CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, uid TEXT, kind TEXT, expires INTEGER)')
   }
@@ -34,7 +35,7 @@ export class AuthService {
       const response = await fetch('https://api.weixin.qq.com/sns/jscode2session?' + params, {
         signal: AbortSignal.timeout(8000), redirect: 'error'
       })
-      if (response.ok) return (await response.json() as { openid?: string }).openid
+      if (response.ok) return await response.json() as { openid?: string, unionid?: string }
     } catch { /* 不记录包含密钥的请求 URL。 */ }
   }
 
@@ -55,11 +56,15 @@ export class AuthService {
   async login(code: unknown) {
     if (!this.config.production) return { token: random() }
     check(typeof code === 'string' && code.length > 0 && code.length <= 256, '请在微信小程序中登录')
-    const openid = await this.wechat(code)
+    const identity = await this.wechat(code)
+    const openid = typeof identity === 'string' ? identity : identity?.openid
+    const unionid = typeof identity === 'object' && identity ? identity.unionid : undefined
     check(typeof openid === 'string' && openid, '微信登录失败，请重试')
-    const uid = uidFor(this.config.options.appId + '/' + openid)
-    check(this.users.enabled(uid), '此账号已停用')
-    return { token: this.issue(uid, this.kind, 7 * 86400000) }
+    const appId = this.config.options.appId!
+    return this.db.transaction(async db => {
+      const uid = this.users.bindWechat(appId, openid, unionid, uidFor(appId + '/' + openid), db.config.avatars[0])
+      return { token: this.issue(uid, this.kind, 7 * 86400000) }
+    })
   }
 
   miniUser(req: Request) {

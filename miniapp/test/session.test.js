@@ -5,31 +5,117 @@ const {build}=require('esbuild')
 const {readFileSync}=require('node:fs')
 const {parse,compileScript}=require('vue/compiler-sfc')
 const {createRenderer}=require('vue')
-const {documents}=require('../../shared/domain/service')
-const {execute}=require('../../shared/domain/actions')
-const {id}=require('../../shared/domain/model')
+const {documents}=require('../../server/src/domain/service')
+const {execute}=require('../../server/src/domain/actions')
+const {id}=require('../../server/src/domain/model')
 
 // 同一台设备换环境或登录账号。经过真实的前端入口与业务规则，替代微信存储和网络。
-async function openApp(uni,origin,album=false) {
+async function openApp(uni,origin,{album=false,testOrigin,envVersion,dialog=false,card=false,wxApi={}}={}) {
   const root=path.resolve(__dirname,'..')
   const components=album ? "export {default as Book} from './components/MemoryBook.vue';export {default as Photos} from './components/Memories.vue'" : ''
   const output=await build({
-    absWorkingDir:root,stdin:{contents:"export * from './stores/index';"+components,resolveDir:root},
+    absWorkingDir:root,stdin:{contents:"export * from './stores/index';export {photoURL} from './api';"+components+
+      (dialog?";export {default as QuickDialog} from './components/QuickDialog.vue'":"")+
+      (card?";export {default as Card} from './pages/dinner/card.vue'":""),resolveDir:root},
     bundle:true,platform:'node',write:false,
     external:['vue'],alias:{'@':root,'sishi-transport':path.join(root,'api/live.js')},
     plugins:[{name:'vue',setup(build){
+      if (card) {
+        build.onResolve({filter:/^@dcloudio\/uni-app$/},()=>({path:'uni',namespace:'mock'}))
+        build.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:
+          ['onLoad','onShow','onHide','onUnload','onShareAppMessage'].map(k=>'export const '+k+'=fn=>uni.'+k+'=fn').join(';')}))
+      }
       build.onLoad({filter:/\.vue$/},({path:filename})=>{
         const {descriptor}=parse(readFileSync(filename,'utf8'),{filename})
         return {contents:compileScript(descriptor,{id:filename,inlineTemplate:true,
           templateOptions:{compilerOptions:{isCustomElement:tag=>/^[a-z]/.test(tag)}}}).content}
       })
     }}],
-    define:{'import.meta.env':JSON.stringify({VITE_API_ORIGIN:origin})}
+    define:{'import.meta.env':JSON.stringify({VITE_API_ORIGIN:origin,VITE_TEST_API_ORIGIN:testOrigin})}
   })
   const app={exports:{}}
-  new Function('require','module','uni',output.outputFiles[0].text)(require,app,uni)
+  const wx={getAccountInfoSync:()=>({miniProgram:{envVersion}}),...wxApi}
+  new Function('require','module','uni','wx',output.outputFiles[0].text)(require,app,uni,wx)
   return app.exports
 }
+
+test('同一微信包按运行版本连接服务，令牌、照片、厨房和离线记录相互隔离',async()=>{
+  const prod='https://api.example.com',testOrigin='https://test.example.com'
+  const cache=new Map(),calls=[]
+  let offline=false
+  const device={
+    getStorageSync:key=>cache.get(key),setStorageSync:(key,value)=>cache.set(key,value),
+    login:async()=>({code:'test'}),
+    request({url,data,header,success,fail}){
+      const origin=new URL(url).origin
+      calls.push({url,token:header.authorization,room:data.preferredRoom})
+      if (offline) return fail()
+      const result=url.endsWith('/session') ? {token:origin} : {
+        me:{id:'u'},kitchen:{id:origin,events:[]},rooms:[],coverURLs:{cover:'/covers/sample'}
+      }
+      success({statusCode:200,data:result})
+    }
+  }
+  const open=envVersion=>openApp(device,prod,{testOrigin,envVersion})
+  for(const [version,origin] of [['trial',testOrigin],['release',prod],['develop',testOrigin]]) {
+    const app=await open(version)
+    await app.loadState()
+    assert.deepEqual(calls.at(-1),{url:origin+'/api/sishi',token:'Bearer '+origin,room:version==='develop'?testOrigin:''})
+    assert.equal(app.photoURL('/photos/sample'),origin+'/photos/sample')
+    assert.equal(app.photo('cover'),origin+'/covers/sample')
+  }
+  assert.equal(calls.filter(c=>c.url.endsWith('/session')).length,2)
+  offline=true
+  for(const [version,origin] of [['trial',testOrigin],['release',prod]]) {
+    const app=await open(version)
+    await app.loadState()
+    assert.equal(app.s.offline,true)
+    assert.equal(app.s.kitchen.id,origin)
+    assert.equal(calls.at(-1).url,origin+'/api/sishi')
+  }
+  const count=calls.length
+  const unknown=await open('unknown')
+  await assert.rejects(unknown.loadState(),/版本/)
+  assert.equal(calls.length,count)
+})
+
+test('从分享链接冷启动，令牌失效后先重新微信登录，保留原邀请码，确认前不写入关系',async()=>{
+  const origin='https://test.example.com', invitation='k'+'1'.repeat(18)+'.'+'2'.repeat(20)
+  const cache=new Map([['ss-session-'+origin,'expired']]),calls=[]
+  const device={
+    getStorageSync:k=>cache.get(k),setStorageSync:(k,v)=>cache.set(k,v),removeStorageSync:k=>cache.delete(k),
+    login:async()=>{calls.push('wx.login');return {code:'code-1'}},
+    request({url,data,header,success}) {
+      const ok=data=>success({statusCode:200,data})
+      if (url.endsWith('/session')) {
+        calls.push('session')
+        assert.deepEqual(data,{code:'code-1'})
+        return ok({token:'fresh'})
+      }
+      if(header.authorization==='Bearer expired')return success({statusCode:401,data:{}})
+      assert.equal(header.authorization,'Bearer fresh')
+      calls.push(data.op)
+      if(data.op==='state'){
+        assert.equal(data.diaryHome,false)
+        return ok({me:{id:'new',name:'',needsProfile:true},rooms:[],kitchen:null})
+      }
+      assert.equal(data.invitation,invitation)
+      if (data.op==='previewJoin')return ok({name:'老屋',joined:false,room:'k'})
+      assert.equal(data.profile.nickname,'阿竹')
+      return ok({me:{id:'new',name:'阿竹'},rooms:[{id:'k'}],kitchen:{id:'k',events:[]}})
+    }
+  }
+  const app=await openApp(device,origin,{testOrigin:origin,envVersion:'trial'})
+  await app.loadState({join:invitation})
+  await app.joinFromLink('https://example.com/#/pages/home/index?join='+invitation+'&from=share')
+  assert.deepEqual(calls,['wx.login','session','state','previewJoin'])
+  assert.equal(app.s.kitchen,null)
+  assert.equal(app.top.value.data.code,invitation)
+  assert.equal(JSON.stringify([...cache]).includes(invitation),false)
+  assert.equal(await app.doIt('join',{invitation:app.top.value.data.code,profile:{nickname:'阿竹'}}),true)
+  assert.equal(app.me.value.name,'阿竹')
+  assert.equal(calls.at(-1),'join')
+})
 
 test('跨环境或账号首次打开日记可创建小家，失效的明确邀请不回退',async()=>{
   const cache=new Map(),rows=new Map()
@@ -73,7 +159,7 @@ test('跨环境或账号首次打开日记可创建小家，失效的明确邀�
 
 // 在内存中渲染真实组件，检查显示给用户的图片和调用微信预览时的地址。
 function mount(t,component,props) {
-  const node=()=>({children:[]})
+  const node=()=>({children:[],addEventListener(){}})
   const root=node()
   const renderer=createRenderer({
     createElement:node,createText:node,createComment:node,setText(){},setElementText(){},
@@ -83,12 +169,80 @@ function mount(t,component,props) {
     remove(n){n.parent.children.splice(n.parent.children.indexOf(n),1)}
   })
   const app=renderer.createApp(component,props)
+  app.component('scroll-view',{inheritAttrs:false,render(){return this.$slots.default?.()}})
   app.mount(root)
   t.after(()=>app.unmount())
   const nodes=n=>[n,...n.children.flatMap(nodes)]
   return name=>nodes(root).find(n=>n.class?.split(' ').includes(name))
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
+test('初次点开请柬，登录失败可用原链接重试，查看摘要不创建厨房，提交后只显示等待确认',async t=>{
+  const ticket={room:'k',meal:'e',pass:'one'},calls=[],cache=new Map()
+  let tries=0
+  const device={
+    getWindowInfo:()=>({}),getMenuButtonBoundingClientRect:()=>({}),
+    getStorageSync:k=>cache.get(k),setStorageSync:(k,v)=>cache.set(k,v),
+    login:async()=>{if(!tries++)throw Error('cancel');return {code:'ok'}},
+    request({url,data,success}){
+      const ok=data=>success({statusCode:200,data})
+      if(url.endsWith('/session'))return ok({token:'token'})
+      calls.push(data)
+      const card={title:'老友相聚',theme:'garden',host:'阿满',date:'2027-01-01',time:'19:00'}
+      return ok({card,status:data.op==='requestSeat'?'pending':'new',profile:{needsProfile:true,avatar:0}})
+    }
+  }
+  const app=await openApp(device,'https://example.com',{envVersion:'release',card:true})
+  const el=mount(t,app.Card,{})
+  device.onLoad(ticket)
+  device.onShow()
+  t.after(()=>device.onUnload())
+  await settle()
+  assert.equal(calls.length,0)
+  await el('secondary').onTap()
+  await settle()
+  assert.deepEqual(calls,[{...ticket,op:'guestCard'}])
+  el('wx-nickname').onBlur({detail:{value:'阿梅'}})
+  await el('primary').onTap()
+  await settle()
+  assert.equal(calls[1].op,'requestSeat')
+  assert.equal(calls[1].pass,'one')
+  assert.equal(calls[1].profile.wxNickname,'阿梅')
+  assert.ok(el('quiet'))
+  assert.equal(el('wx-nickname'),undefined)
+})
+
+test('首次接受邀请直接带上昵称与头像，不额外保存资料或上传微信临时路径',async t=>{
+  const calls=[], code='k'+'1'.repeat(18)+'.'+'2'.repeat(20)
+  const device={
+    getStorageSync:key=>key.startsWith('ss-session-')?'user-token':'',setStorageSync(){},removeStorageSync(){},
+    request({data,success}){
+      calls.push(data)
+      success({statusCode:200,data:{me:{id:'u',name:'小满'},rooms:[{id:'k'}],kitchen:{id:'k',events:[]}}})
+    },
+    switchTab(){},showToast(){}
+  }
+  const app=await openApp(device,'https://example.com',{envVersion:'release',dialog:true,wxApi:{
+    compressImage:async()=>({tempFilePath:'wxfile://small'}),
+    getFileSystemManager:()=>({readFileSync:()=> 'image-bytes'})
+  }})
+  app.s.me={id:'u',name:'',needsProfile:true,avatar:0}
+  app.open('join',{name:'老屋',code})
+  const element=mount(t,app.QuickDialog,{})
+  element('wx-nickname').onBlur({detail:{value:'小满'}})
+  await element('wx-avatar').onChooseavatar({detail:{avatarUrl:'wxfile://face'}})
+  await settle()
+  // 原生选择器会触发页面隐藏，返回后弹层重新挂载，表单和邀请码都应保留。
+  const resumed=mount(t,app.QuickDialog,{})
+  assert.equal(resumed('wx-nickname').value,'小满')
+  await resumed('primary').onTap()
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].op,'join')
+  assert.equal(calls[0].invitation,code)
+  assert.equal(calls[0].profile.wxNickname,'小满')
+  assert.equal(calls[0].profile.avatarData,'image-bytes')
+  assert.doesNotMatch(JSON.stringify(calls),/wxfile:/)
+})
+
 async function albumPage(t) {
   let version=1,allowed=true
   const previews=[],requests=[]
@@ -109,7 +263,7 @@ async function albumPage(t) {
       if (data.op==='photos') return ok({photos:{p:link}})
     }
   }
-  const app=await openApp(device,'',true)
+  const app=await openApp(device,'',{album:true})
   await app.loadState()
   const book=mount(t,app.Book,{meals:diary}), photos=mount(t,app.Photos)
   await settle()

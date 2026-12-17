@@ -1,4 +1,4 @@
-@import '../../shared/brush.css';
+@import './brush.css';
 page {
   --white:#fff; --line:#ededed; --light:#f6f6f6; --stroke:#dedede;
   --ink:#242323; --soft-ink:#535252; --sub:#737171;

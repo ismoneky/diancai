@@ -30,7 +30,7 @@ test('HBuilderX 工程入口、页面路由和原生底栏资源对应', () => {
 
 test('日记按页、小聚按次，界面和请柬不使用用餐量词', () => {
   const sources = ['pages/**/*.vue', 'components/**/*.vue', 'stores/*.js', 'utils/*.js']
-  for (const file of [...fs.globSync(sources, { cwd:project }), '../shared/domain/actions.js', '../shared/domain/gathering.js']) {
+  for (const file of [...fs.globSync(sources, { cwd:project }), '../server/src/domain/actions.js', '../server/src/domain/gathering.js']) {
     const source = fs.readFileSync(path.join(project, file), 'utf8')
     assert.doesNotMatch(source, /[一两三这那哪上下每几]顿|顿[饭餐]/u, file)
   }
@@ -90,7 +90,7 @@ test('自建微信工程开启域名校验，不复制云函数，拒绝混用�
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   const file=path.join(dir,'project.config.json')
   fs.writeFileSync(file, JSON.stringify({appid:'touristappid',setting:{urlCheck:false},cloudfunctionRoot:'cloudfunctions/'}))
-  const env={WX_APPID:'wx-example',VITE_API_ORIGIN:'https://food.example.com'}
+  const env={WX_APPID:'wx-example',VITE_API_ORIGIN:'https://food.example.com',VITE_TEST_API_ORIGIN:'https://test.example.com'}
   bundleCloud(project,dir,env)
   const result=JSON.parse(fs.readFileSync(file))
   assert.equal(result.appid,env.WX_APPID)
@@ -99,4 +99,8 @@ test('自建微信工程开启域名校验，不复制云函数，拒绝混用�
   assert.equal(fs.existsSync(path.join(dir,'cloudfunctions')),false)
   assert.throws(()=>bundleCloud(project,dir,{...env,VITE_CLOUD_ENV:'cloud'}),/其中一种/)
   assert.throws(()=>bundleCloud(project,dir,{VITE_API_ORIGIN:'http://food.example.com'}),/HTTPS/)
+  assert.throws(()=>bundleCloud(project,dir,{...env,VITE_TEST_API_ORIGIN:'http://test.example.com'}),/HTTPS/)
+  assert.throws(()=>bundleCloud(project,dir,{...env,VITE_TEST_API_ORIGIN:'https://FOOD.example.com'}),/不同/)
+  assert.throws(()=>bundleCloud(project,dir,{VITE_TEST_API_ORIGIN:'https://test.example.com'}),/正式/)
+  assert.throws(()=>bundleCloud(project,dir,{VITE_API_ORIGIN:'https://food.example.com'}),/测试/)
 })

@@ -32,19 +32,22 @@ export function usePage(name, init) {
       const missing = !s.me || (tab && s.kitchen?.guest) || (room && room !== s.kitchen?.id) || (meal && meal !== s.meal?.id)
       // 发生版本冲突后，即使从未刷新的请柬返回编辑，也要读到最新名单。
       const openEditor=name==='create' && meal && !initialized && !s.offline
-      if (force || missing || openEditor) {
+      if (force || missing || openEditor || join) {
         page.loading = true
-        if (!await loadState(query, force)) return
+        if (!await loadState({...query,diaryHome:name==='home'}, force)) return
       } else if ((tab || name === 'dinner' || name === 'shopping') && !s.offline) {
         refresh(false)
       }
       if (!page.active) return
       if (!initialized && init && s.kitchen) await init(query)
       initialized = true
-      if (tab) page.query = {}
       if (name === 'home' && join) {
-        try { await joinFromLink(join) } catch (err) { toast(err.message || '请检查邀请链接') }
+        try { await joinFromLink(join) } catch (err) {
+          if (err.offline || err.status===401) throw err
+          toast(err.message || '请检查邀请链接')
+        }
       }
+      if (tab) page.query = {}
     } catch (err) {
       page.error = err.message || '连接失败，请检查网络或云开发环境'
     } finally {

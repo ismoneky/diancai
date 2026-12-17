@@ -1,23 +1,29 @@
 <script setup>
 import { ref,reactive } from 'vue'
-import { s,me,k,e,top,open,close,nav,doIt,member,icon,face,when,showMeal } from '@/stores'
+import { s,me,k,e,top,open,close,nav,doIt,member,icon,when,showMeal,visit,joinFromLink,toast } from '@/stores'
 import { scanLogin, selfHosted, previewMode } from '@/api'
 import Sheet from './Sheet.vue'
+import ProfileFields from './ProfileFields.vue'
+import {profileDraft,profileData,displayName} from '@/utils/profile'
 
 const { type,data }=top.value
 const names={ profile:'我的资料', newKitchen:'创建厨房', join:'加入厨房',
   wish:'许个愿',addItem:'补充清单',collect:'收进厨房',assign:'安排掌勺',claim:'我来做',rename:'厨房改名',pickMeal:'选一桌' }
 const submits={profile:'保存',newKitchen:'创建',join:'接受邀请',wish:'许愿',addItem:'添加',
   collect:'收录',rename:'保存',assign:'保存',claim:'认领'}
-const profile=reactive({name:me.value.name || '',avatar:me.value.avatar || 0,taste:me.value.taste || '',avoid:me.value.avoid || ''})
-const avatars=s.settings.avatars || [0,1,2,3,4,5,6,7,8]
+// 原生头像选择器返回时页面可能重新挂载，草稿随弹窗关闭而释放。
+const profile=reactive(data.profileDraft || profileDraft(me.value))
+const checking=ref(false)
+const previewJoin=type==='join' && !data.name
 function copyId(){ uni.setClipboardData({data:me.value.id}) }
 function workspace(){
   // #ifdef H5
   window.location.href='/admin/'
   // #endif
 }
-const setupProfile=type==='profile' || (!profile.name && (type==='join' || type==='newKitchen'))
+const setupProfile=type==='profile' || (!previewJoin && (me.value.needsProfile || !me.value.name) &&
+  (type==='join' || type==='newKitchen'))
+if (setupProfile) data.profileDraft=profile
 const input=ref(type==='rename'? k.value.name : type==='collect'? data.d.name : data.name||'')
 if (type==='collect' && k.value.recipes.some(r=>r.name===input.value)) input.value=input.value.slice(0,27)+'（新做法）'
 const starter=ref(true)
@@ -31,12 +37,27 @@ function chooseMeal(m) {
   else showMeal(m.id,'menu',data.wish.id)
 }
 async function submit() {
-  if (setupProfile && !await doIt('profile',{data:profile},type==='profile'?'已保存':'')) return
-  if (type==='profile') return close()
+  if (checking.value || s.busy || profile.reading) return
+  if (previewJoin) {
+    checking.value=true
+    try { await joinFromLink(code.value) }
+    catch(err) { toast(err.message || '请检查邀请码') }
+    finally { checking.value=false }
+    return
+  }
+  if (setupProfile && !displayName(profile)) return toast('留个朋友认得的名字')
+  if (type==='profile') {
+    const details={...profileData(profile),taste:profile.taste,avoid:profile.avoid}
+    if (!await doIt('profile',{data:details},data.next?'':'已保存')) return
+    close()
+    if (data.next) visit(data.next.name,data.next.params,data.next.replace)
+    return
+  }
   let success=''
   const p={name:input.value}
+  if (setupProfile) p.profile=profileData(profile)
   if (type==='newKitchen') Object.assign(p,{starter:starter.value,meal:''})
-  if (type==='join') Object.assign(p,{invitation:code.value.trim().split('join=').pop(),meal:''})
+  if (type==='join') Object.assign(p,{invitation:data.code,meal:''})
   if (type==='wish') p.note=note.value
   if (type==='addItem') p.text=input.value
   if (data.d) Object.assign(p,{dish:data.d.id,bring:bring.value,cook:cook.value})
@@ -57,20 +78,13 @@ async function submit() {
         <image class="ico" :src="icon('right')"/>
       </button>
     </template>
-    <view v-if="type==='join'" class="letter center">
-      <view v-if="data.name">邀你加入「{{data.name}}」</view>
-      <view class="dim">加入后可以一起写日记，也能翻看之前的日记。</view>
+    <view v-if="type==='join' && data.name" class="join-summary">
+      <view class="h3">邀你加入「{{data.name}}」</view>
+      <view class="dim">加入后可以一起写日记，也能翻看以前的记录。</view>
     </view>
     <template v-if="setupProfile">
-      <view class="label">选个头像</view>
-      <view class="line wrap gap-xs">
-        <button v-for="i in avatars" :key="i" class="face-choice center" :class="{picked:profile.avatar===i}" @tap="profile.avatar=i">
-          <image class="avatar" :src="face(i)"/>
-        </button>
-      </view>
-      <view class="label">怎么称呼你</view>
-      <input class="field" v-model="profile.name" maxlength="15" placeholder="你的昵称"/>
-      <template v-if="type==='profile'">
+      <ProfileFields :form="profile" :avatars="s.settings.avatars"/>
+      <template v-if="type==='profile' && !data.next">
         <view class="label">喜欢的口味</view>
         <input class="field" v-model="profile.taste" maxlength="80" placeholder="例如爱吃辣、少油"/>
         <view class="label">忌口与过敏</view>
@@ -125,7 +139,12 @@ async function submit() {
       </button>
     </template>
     <template #foot>
-      <button v-if="submits[type]" class="primary full" :disabled="s.busy" @tap="submit">{{submits[type]}}</button>
+      <button v-if="submits[type]" class="primary full" :disabled="s.busy || checking || profile.reading" @tap="submit">{{previewJoin?'查看邀请':submits[type]}}</button>
     </template>
   </Sheet>
 </template>
+
+<style>
+.join-summary { margin-bottom:16px; overflow-wrap:anywhere; }
+.join-summary .dim { margin-top:5px; line-height:1.6; }
+</style>

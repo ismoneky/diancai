@@ -12,7 +12,7 @@
     "build:mp-weixin": "node scripts/uni.js build -p mp-weixin",
     "build:cloud": "node scripts/cloud-env.js && npm run build:mp-weixin",
     "build": "npm run build:mp-weixin && npm run build:h5",
-    "build:prod": "node scripts/production.js && npm run build:mp-weixin",
+    "build:prod": "node scripts/production.js && npm run build:mp-weixin -- --mode hosted",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

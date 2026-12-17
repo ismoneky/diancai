@@ -1,7 +1,19 @@
 # 四时三餐管理后台
 
-Vue 3、Element Plus 和 Vite。入口为 [src/main.ts](src/main.ts)，工作台请求与状态在 [src/state.ts](src/state.ts)。保留仓库内与 admin 同级的 `shared/` 字体资源。
+Vue 3、Element Plus 和 Vite。入口为 [src/main.ts](src/main.ts)，工作台请求与状态在 [src/state.ts](src/state.ts)。[工作台预览](docs/preview.png)
 
 在当前目录执行 `npm ci` 和 `npm run dev`，访问 [本机工作台](http://127.0.0.1:5189/admin/)。接口、图片和静态资源默认代理到本机 3211 端口，需要先启动 NestJS 服务。需要改代理地址时可参照 [.env.example](.env.example) 新建 `.env.local`。
 
-`npm run build` 先检查 TypeScript，再输出 `dist/`。仓库根目录执行 `npm run package:server` 时会将后台产物一起放入服务端包。微信小程序单独编译。
+`npm run build` 先检查 TypeScript，再输出 `dist/`。在 `server/` 执行 `npm run package:server` 时会将后台产物一起放入服务端包。微信小程序单独编译。
+
+## 厨房工作台与平台管理
+
+联网时用小程序扫码并确认，电脑沿用该微信绑定的用户 ID。平台管理员可在用户列表查看微信绑定状态和最近登录时间。页面不会展示 OpenID 和 UnionID。
+
+浏览器打开 [厨房工作台](http://127.0.0.1:3211/admin/)，也可以在本机 H5 预览中点头像，选择「打开厨房工作台」。本机演示默认包含平台管理权限。在 `admin/` 运行 `npm run build` 后，后端可直接提供这份静态页面。
+
+| 身份 | 功能 |
+| --- | --- |
+| 厨房创建人 | 维护自己的私房食谱、图片和成员，批量粘贴表格，导入公共或联网菜谱，查看受邀小聚、编辑当天做法、整理历史菜单、导出 CSV 采购清单 |
+| 平台管理员 | 查看用户和厨房摘要，停用或恢复账号与厨房，维护公共菜谱、分类、可选头像、请柬主题、联网来源开关与公告，查看统计和备份 |
+| 家人和好友 | 继续通过小程序参与小聚，原有权限不变。工作台只显示本人创建的厨房 |

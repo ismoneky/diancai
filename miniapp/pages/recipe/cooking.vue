@@ -3,7 +3,7 @@ import {computed,ref,reactive} from 'vue'
 import {onShow,onHide,onUnload} from '@dcloudio/uni-app'
 import PageShell from '@/components/PageShell.vue'
 import {usePage} from '@/composables/usePage'
-import {k,e,me,member,toast,pad,icon} from '@/stores'
+import {k,e,me,member,toast,pad,icon,scopedKey} from '@/stores'
 import {back} from '@/utils/navigation'
 
 defineOptions({inheritAttrs:false})
@@ -24,7 +24,7 @@ const {page,reload,top}=usePage('cooking',query=>{
   tick()
 })
 const mealMode=computed(()=>!!(page.query.dish||page.query.prep))
-const storageKey=computed(()=>'ss-steps-'+me.value.id+'-'+k.value.id+'-'+(mealMode.value?page.query.meal:page.query.recipe))
+const storageKey=computed(()=>scopedKey('ss-steps-'+me.value.id+'-'+k.value.id+'-'+(mealMode.value?page.query.meal:page.query.recipe)))
 const dishes=computed(()=>{
   if(!mealMode.value)return k.value.recipes.filter(r=>r.id===page.query.recipe)
   const list=(e.value?.dishes||[]).filter(d=>d.selected||d.id===page.query.dish)

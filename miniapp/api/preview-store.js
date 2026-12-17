@@ -1,7 +1,7 @@
-const {execute}=require('../../shared/domain/actions')
-const {id,check}=require('../../shared/domain/model')
-const {starter}=require('../../shared/domain/starter')
-const seed=require('../../shared/domain/demo')
+const {execute}=require('../../server/src/domain/actions')
+const {id,check}=require('../../server/src/domain/model')
+const {starter}=require('../../server/src/domain/starter')
+const seed=require('../../server/src/domain/demo')
 
 // 只补全单机示例的原始地点，保留已经改过的请柬和点菜记录。
 const samplePlaces = {

@@ -1,12 +1,27 @@
 let origin = ''
 let cloud = false
+let unknownVersion = false
 // #ifdef MP-WEIXIN
 cloud = !!import.meta.env.VITE_CLOUD_ENV
-if (!cloud) origin = import.meta.env.VITE_API_ORIGIN || 'http://127.0.0.1:3211'
+if (!cloud) {
+  const prod = import.meta.env.VITE_API_ORIGIN
+  const test = import.meta.env.VITE_TEST_API_ORIGIN
+  if (prod?.startsWith('https://') || test) {
+    // 同一份微信包会从体验版转为正式版，运行时才知道该连哪个服务。
+    let version
+    try { version = wx.getAccountInfoSync().miniProgram.envVersion } catch { /* 旧基础库 */ }
+    if (test && (version === 'develop' || version === 'trial')) origin = test
+    else if (prod && version === 'release') origin = prod
+    else unknownVersion = true
+  } else {
+    origin = prod || 'http://127.0.0.1:3211'
+  }
+}
 // #endif
 
 export const previewMode = false
 export const selfHosted = !cloud
+export const backend = cloud ? import.meta.env.VITE_CLOUD_ENV : (origin.startsWith('https://') ? origin : 'local')
 const covers = {}
 export const coverURL = key => covers[key]
 const key = origin.startsWith('https://') ? 'ss-session-'+origin : 'ss-session'
@@ -30,16 +45,17 @@ async function login() {
   let code
   // #ifdef MP-WEIXIN
   if (origin.startsWith('https://')) {
-    const result=await uni.login({provider:'weixin'})
-    code=result.code
-    if (!code) throw new Error('微信登录失败，请重新进入小程序')
+    try { code=(await uni.login({provider:'weixin'})).code } catch { /* 保留原页面供重试 */ }
+    if (!code) throw new Error('微信登录失败，请重试')
   }
   // #endif
   const {token}=await post('session',{code})
+  if (!token || typeof token!=='string') throw new Error('登录失败，请重试')
   uni.setStorageSync(key,token)
   return token
 }
 async function authenticated(url,data,retry=true) {
+  if (unknownVersion) throw new Error('无法识别小程序版本，请更新微信后重试')
   let token=uni.getStorageSync(key)
   if (!token) {
     if (!session) session=login().finally(()=>{ session=null })

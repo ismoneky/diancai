@@ -6,12 +6,14 @@ data/
 .env
 .env.*
 !.env.example
+!miniapp/.env.hosted
 *.db
 *.db-shm
 *.db-wal
 project.private.config.json
 .DS_Store
-deploy/*.env
+server/release/
+server/deploy/*.env
 server/*.env
 *.pem
 *.key

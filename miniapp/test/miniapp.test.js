@@ -4,7 +4,7 @@ const {agenda,meetingInfo,packMessage,suggestTitle,mealStatus,orderable,memories
 const {suggestMenu,swapDish}=require('../utils/picks')
 const {paths,finishOrdering}=require('../utils/navigation')
 const {createPreview}=require('../api/preview-store')
-const {starter}=require('../../shared/domain/starter')
+const {starter}=require('../../server/src/domain/starter')
 
 const event=(id,date,time,answer,stage='open')=>({
   id,date,time,stage,host:'b',answers:{a:answer},people:answer==='yes'?['a','b']:['b'],menu:[]

@@ -19,7 +19,7 @@ export function when(date) {
   const offset = (Date.parse(date)-Date.parse(nowDate()))/86400000
   return offset === 0 ? '今天' : offset === 1 ? '明天' : fullDate(date)
 }
-export const face = i => '/static/art/face'+(i || 0)+'.jpg'
+export const face = i => typeof i==='string' ? coverURL(i) || '/static/art/face0.jpg' : '/static/art/face'+(i || 0)+'.jpg'
 export const art = name => '/static/art/'+name+'.jpg'
 export const photo = x => coverURL(x) || (x && !x.startsWith('cover-') ? '/static/food/'+x+'.jpg' : '/static/icons/bowl.svg')
 export const icon = name => '/static/icons/'+name+'.svg'

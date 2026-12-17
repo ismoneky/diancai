@@ -5,10 +5,16 @@ const path = require('node:path')
 module.exports = function bundleCloud(root, output, env, esbuild) {
   const configFile = path.join(output, 'project.config.json')
   const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
-  if (env.VITE_API_ORIGIN && env.VITE_CLOUD_ENV) throw new Error('请选择自建服务或云开发其中一种')
-  if (env.VITE_API_ORIGIN && !/^https:\/\/[a-zA-Z0-9.-]+$/.test(env.VITE_API_ORIGIN)) {
-    throw new Error('VITE_API_ORIGIN 应填写 HTTPS 域名，末尾不加斜杠')
+  const prod = env.VITE_API_ORIGIN, test = env.VITE_TEST_API_ORIGIN
+  if ((prod || test) && env.VITE_CLOUD_ENV) throw new Error('请选择自建服务或云开发其中一种')
+  for (const key of ['VITE_API_ORIGIN', 'VITE_TEST_API_ORIGIN']) {
+    if (env[key] && !/^https:\/\/[a-zA-Z0-9.-]+[a-zA-Z0-9]$/.test(env[key])) {
+      throw new Error(key + ' 应填写 HTTPS 域名，末尾不加斜杠')
+    }
   }
+  if (test && !prod) throw new Error('请同时设置正式服务地址 VITE_API_ORIGIN')
+  if (prod && !test) throw new Error('请同时设置测试服务地址 VITE_TEST_API_ORIGIN，以免体验版访问正式数据')
+  if (test && test.toLowerCase() === prod.toLowerCase()) throw new Error('测试环境与正式环境需要使用不同域名')
   if (env.VITE_CLOUD_ENV) config.cloudfunctionRoot = 'cloudfunctions/'
   else delete config.cloudfunctionRoot
   if (env.WX_APPID) config.appid = env.WX_APPID

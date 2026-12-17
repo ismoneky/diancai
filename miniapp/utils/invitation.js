@@ -1,5 +1,16 @@
 import { pageURL } from './navigation.js'
 
+// 支持原始邀请码、小程序路径和分享链接，只取 join 参数，不把整个网址传到服务端。
+export function kitchenCode(value) {
+  let raw=String(value || '').trim()
+  try {
+    if (!raw.includes('?')) raw=decodeURIComponent(raw)
+    const match=raw.match(/(?:^|[?&])join=([^&#\s]+)/)
+    if (match) raw=decodeURIComponent(match[1])
+  } catch { return '' }
+  return /^k[0-9a-f]{18}\.[0-9a-f]{20}$/.test(raw) ? raw : ''
+}
+
 // 发起人分享单场请柬。其余人的分享仍只允许已有权限的人打开。
 export function mealInvitePath(meal,uid) {
   const target={room:meal.kitchen,meal:meal.id}

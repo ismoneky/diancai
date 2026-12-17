@@ -14,11 +14,26 @@ function text(value, limit, label = '') {
   return value.trim()
 }
 function profile(u) {
-  return { name: text(u.name, 15, '昵称'), avatar: Math.min(8, Math.max(0, Number(u.avatar) | 0)),
+  return { name: text(u.name, 15, '昵称'), avatar: u.avatar,
     taste: text(u.taste, 80), avoid: text(u.avoid, 80) }
 }
-// 仅服务端处理过的文件、已有封面和公共库图片可以作为自定义封面。
+// 仅服务端能附加这个标记，不能通过请求中的字符串指定其他用户的文件。
 const uploaded = Symbol('uploaded')
+const needsProfile = user => !user.name || (user.name==='小家主人' && !user.nickname && !user.wxNickname)
+function updateProfile(db,user,data) {
+  check(data && typeof data==='object' && !Array.isArray(data),'请填写资料')
+  const wxNickname=text(data.wxNickname ?? user.wxNickname,15)
+  const nickname=text(data.nickname ?? data.name,15)
+  const avatar=data[uploaded]?.() ?? data.avatar ?? user.avatar
+  const defaults=db.config?.avatars || [0,1,2,3,4,5,6,7,8]
+  check(avatar===user.avatar || defaults.includes(avatar) || data[uploaded],'请选择可用头像')
+  const fields=profile({name:nickname || wxNickname,avatar,taste:data.taste ?? user.taste,avoid:data.avoid ?? user.avoid})
+  if (avatar!==user.avatar && /^avatar-[a-f0-9]{44}$/.test(user.avatar)) {
+    db.removed.push('/avatars/'+user.avatar.slice(7)+'.jpg')
+  }
+  Object.assign(user,fields,{nickname,wxNickname})
+  db.save(user)
+}
 function recipe(r, prev, library=[]) {
   check(r && typeof r==='object','请填写菜谱')
   const custom = typeof r.image==='string' && /^cover-[0-9a-f]{44}$/.test(r.image)
@@ -35,7 +50,7 @@ function recipe(r, prev, library=[]) {
   }
 }
 function kitchen(user, name, withRecipes = false) {
-  const k = { id: id('k'), name: text(name,16,'厨房名称'), owner: user.id, invite: token(),
+  const k = { id: id('k'), name: text(name,16,'厨房名称'), owner: user.id, invite: token(), inviteIssuer:user.id,
     members: {}, recipes: withRecipes ? starter() : [], events: [], wishes: [] }
   addMember(k, user, 'owner')
   return k
@@ -114,7 +129,7 @@ function mealView(k,e,uid) {
     rating: canRemember || e.published ? e.rating : {} }
 }
 function kitchenView(k,uid) {
-  const { invite, events, ...rest } = k
+  const { invite, inviteIssuer, events, ...rest } = k
   return { ...rest, invite: isFamily(k,uid) ? invite : '',
     events: events.filter(s => visible(k,s,uid)).map(s => {
       const people = attendance(k, s)
@@ -125,5 +140,5 @@ function kitchenView(k,uid) {
 function uniqueName(list,name,except) {
   check(!list.some(r => r.id !== except && cleanName(r.name) === cleanName(name)), '已有同名菜，可编辑原菜或换个名字')
 }
-module.exports = { validId, uploaded, check, id, token, cleanName, has, text, profile, recipe, kitchen, addMember, isFamily,
+module.exports = { validId, uploaded, check, id, token, cleanName, has, text, profile, needsProfile, updateProfile, recipe, kitchen, addMember, isFamily,
   visible, going, attendance, canReadMemories, details, newMeal, newDish, indexMeal, mealView, kitchenView, uniqueName }

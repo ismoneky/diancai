@@ -1,5 +1,6 @@
 {
-  "name": "sishi-server",
+  "name": "sishi-sancan-server",
+  "description": "四时三餐小程序和管理工作台的 NestJS API",
   "private": true,
   "version": "1.0.0",
   "engines": {
@@ -7,11 +8,12 @@
   },
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "prestart": "npm run build",
-    "start": "node --env-file-if-exists=.env dist/main.js --local",
+    "build": "nest build",
+    "start": "nest start -- --local",
+    "start:dev": "nest start --watch --watchAssets -- --local",
     "start:prod": "node --env-file-if-exists=.env dist/main.js --production",
     "backup": "node --env-file-if-exists=.env dist/backup.js",
+    "package:server": "npm run build && npm --prefix ../admin run build && node scripts/package-server.js",
     "test": "npm run build && node --test test/*.test.js"
   },
   "dependencies": {
@@ -24,6 +26,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@nestjs/cli": "11.0.24",
     "@types/express": "5.0.6",
     "@types/node": "22.20.8",
     "typescript": "5.9.3"

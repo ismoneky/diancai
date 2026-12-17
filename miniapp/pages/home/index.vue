@@ -3,7 +3,7 @@ import { onShareAppMessage } from '@dcloudio/uni-app'
 import { computed } from 'vue'
 import PageShell from '@/components/PageShell.vue'
 import { usePage } from '@/composables/usePage'
-import { k, me, family, reminder, shareParams, recordMeal, visit, icon } from '@/stores'
+import { k, me, family, reminder, shareParams, recordMeal, visit, icon, previewMode, open } from '@/stores'
 import { nextForDiary } from '@/utils/diary'
 import MealRow from '@/components/MealRow.vue'
 import Calendar from '@/components/Calendar.vue'
@@ -47,6 +47,7 @@ onShareAppMessage(() => shareParams('home'))
             <view class="dim">写张请柬约大家</view>
           </view>
         </view>
+        <button v-if="!previewMode && me.needsProfile" class="link join-code" @tap="open('join')">我有厨房邀请码</button>
       </view>
     </view>
     <template v-else>
@@ -69,3 +70,7 @@ onShareAppMessage(() => shareParams('home'))
     </template>
   </PageShell>
 </template>
+
+<style>
+.front-copy .join-code { margin:14px auto 0; color:var(--soft-ink); font-size:14px; }
+</style>

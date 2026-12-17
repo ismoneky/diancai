@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto')
-const { documents, createService } = require('../../../shared/domain/service')
+const { documents, createService } = require('../../../server/src/domain/service')
 
 function createHandler(cloud) {
   cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV, throwOnNotFound:false })

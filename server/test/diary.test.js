@@ -3,13 +3,14 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { createLocal } = require('./local')
+const { createLocal, samplePhoto } = require('./local')
 const { snapshot, history } = require('../dist/backup')
-const { id } = require('../../shared/domain/model')
+const { id } = require('../dist/domain/model')
 
 const day = (offset=0) => new Date(Date.now()+28800000+offset*86400000).toISOString().slice(0,10)
 const data = {date:'2024-02-29',time:'18:20',place:'外婆家',companions:'和妈妈、外婆',count:'3',dishes:'小炒肉'}
-const image = fs.readFileSync(path.join(__dirname,'../../miniapp/static/food/pork.jpg')).toString('base64')
+let image
+test.before(async()=>{ image=await samplePhoto() })
 async function setup(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sishi-diary-test-'))
   const {run,close}=await createLocal(dir)
@@ -102,7 +103,7 @@ test('备份复制照片时换图，恢复后正文与图片属于同一个版�
   const [{id:item,rev}]=saved.kitchen.diary
   const before=await snapshot(dir)
   const original=path.join(dir,'photos',files()[0])
-  const next=fs.readFileSync(path.join(__dirname,'../../miniapp/static/art/face0.jpg')).toString('base64')
+  const next=await samplePhoto('#467896')
   const io=require('node:fs/promises')
   const copy=io.copyFile
   let changed=false

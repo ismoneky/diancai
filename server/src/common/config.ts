@@ -1,15 +1,17 @@
 import { resolve } from 'node:path'
+import type { Project } from './storage'
 
-export const projectRoot = resolve(__dirname, '../../..')
+export const projectRoot = resolve(__dirname, '../..')
 
 export interface ServerOptions {
   dir: string
+  project?: Project
   production?: boolean
   seed?: boolean
   appId?: string
   appSecret?: string
   admins?: string[]
-  exchange?: (code: string) => Promise<string | null>
+  exchange?: (code: string) => Promise<string | { openid: string, unionid?: string } | null>
 }
 
 export class Config {

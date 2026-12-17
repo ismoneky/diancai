@@ -4,6 +4,8 @@ import { onLoad, onShow, onHide, onUnload, onShareAppMessage } from '@dcloudio/u
 import PageShell from '@/components/PageShell.vue'
 import { previewMode, e, member, art, icon, fullDate, nav, shareParams, toast } from '@/stores'
 import { api } from '@/api'
+import ProfileFields from '@/components/ProfileFields.vue'
+import { profileDraft, profileData, displayName } from '@/utils/profile'
 import { go } from '@/utils/navigation'
 import { invitationCard, invitationText, cardPath, readCard } from '@/utils/invitation'
 
@@ -22,18 +24,28 @@ const reply = ref(0)
 const ticket=ref(null)
 const status=ref('')
 const name=ref('')
+const profile=ref(null)
+const avatars=ref([])
+let prepared=false
 const busy=ref(false)
 const error=ref('')
 let timer, active=false
 async function checkInvitation(submit=false) {
   if (!ticket.value || busy.value || !active) return
   if (previewMode) { error.value='这封请柬需要联网版才能打开';return }
-  if (submit && !name.value.trim()) return toast('请留下你的称呼')
+  if (profile.value?.reading) return
+  const label=profile.value ? displayName(profile.value) : name.value.trim()
+  if (submit && !label) return toast('请留下你的称呼')
   clearTimeout(timer)
   error.value=''
   busy.value=true
   try {
-    const result=await api({...ticket.value,op:submit?'requestSeat':'guestCard',name:name.value.trim()})
+    const payload={...ticket.value,op:submit?'requestSeat':'guestCard'}
+    if (submit) {
+      payload.name=label
+      if (profile.value) payload.profile=profileData(profile.value)
+    }
+    const result=await api(payload)
     if (!active) return
     status.value=result.status
     if (result.status==='admitted') {
@@ -42,8 +54,17 @@ async function checkInvitation(submit=false) {
       return
     }
     card.value=result.card
-    if (!name.value && result.name!=='小家主人') name.value=result.name || ''
-    if (result.status==='pending') timer=setTimeout(()=>checkInvitation(),12000)
+    if (result.status==='new' && !prepared) {
+      prepared=true
+      if (result.profile?.needsProfile) {
+        profile.value=profileDraft(result.profile)
+        avatars.value=result.avatars
+      } else name.value=result.name || ''
+    }
+    if (result.status==='pending') {
+      profile.value=null
+      timer=setTimeout(()=>checkInvitation(),12000)
+    }
   } catch(err) {
     if (submit) toast(err.message || '暂时没能送达，请再试一次')
     else error.value=err.message || '暂时打不开请柬'
@@ -114,10 +135,13 @@ function copy() {
         </view>
       </view>
       <view v-else-if="ticket" class="guest-reply">
-        <view class="h3">怎么称呼你？</view>
-        <input class="field mt" v-model="name" placeholder="留个朋友认得的名字" maxlength="15" confirm-type="done" />
+        <ProfileFields v-if="profile" :form="profile" :avatars="avatars"/>
+        <template v-else>
+          <view class="h3">怎么称呼你？</view>
+          <input class="field mt" v-model="name" placeholder="留个朋友认得的名字" maxlength="15" confirm-type="done" />
+        </template>
         <view class="dim mt">只参加这次小聚。发起人确认后，就能看到地点和菜单。</view>
-        <button class="primary full mt" :disabled="busy || !name.trim()" @tap="checkInvitation(true)">我想赴约</button>
+        <button class="primary full mt" :disabled="busy || profile?.reading" @tap="checkInvitation(true)">我想赴约</button>
       </view>
       <template v-else-if="draft">
         <view class="dim mt">转发后卡片内容可见，修改和回复不会同步。</view>

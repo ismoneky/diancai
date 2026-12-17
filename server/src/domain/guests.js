@@ -1,4 +1,4 @@
-const { check, text, visible, attendance, has, indexMeal, isFamily } = require('./model')
+const { check, text, visible, attendance, has, indexMeal, isFamily, needsProfile, updateProfile } = require('./model')
 
 // 来宾始终需要指定小聚。即使传入有效的小聚编号，也不能调用厨房命令。
 const guestOps=new Set(['state','respond','addDish','editDish','removeDish','fan','claim',
@@ -134,7 +134,8 @@ async function guestCard(db,user,p) {
   if (meal.declined?.includes(uid)) return {status:'declined'}
   check(!k.members[uid],'请联系发起人把你加入这次的受邀名单')
   if (p.op==='requestSeat' && !pending) {
-    const name=text(p.name,15,'称呼')
+    if (needsProfile(user)) updateProfile(db,user,p.profile || {name:p.name})
+    const name=text(p.name || user.name,15,'称呼')
     pending={id:uid,name,avatar:user.avatar}
     meal.requests=[...requests,pending]
     indexMeal(k,meal)
@@ -145,6 +146,7 @@ async function guestCard(db,user,p) {
   }
   const {theme,date,time}=meal
   return {status:pending?'pending':'new', name:pending?.name || user.name,
+    ...(!pending && {profile:{avatar:user.avatar,needsProfile:needsProfile(user)},avatars:db.config?.avatars}),
     card:{title:previewTitle(meal),theme,date,time,host:k.members[meal.host]?.name || '朋友'}}
 }
 

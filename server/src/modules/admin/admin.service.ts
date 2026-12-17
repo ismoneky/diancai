@@ -63,7 +63,7 @@ export class AdminService {
     return this.db.transaction(async db => {
       const config = db.config
       switch (p.op) {
-        case 'overview': return this.users.overview(db)
+        case 'overview': return this.users.overview()
         case 'status': return this.users.setStatus(db, uid, p)
         case 'settings': changeConfig(config, p.data); break
         case 'savePublic':
